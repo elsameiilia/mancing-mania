@@ -1,0 +1,129 @@
+[gd_scene format=3 uid="uid://dyq3ja068q4kr"]
+
+[ext_resource type="Script" uid="uid://bljqlda03wjh0" path="res://Scripts/Player/Player.gd" id="1_player"]
+[ext_resource type="Script" uid="uid://bmkuqj68v1wio" path="res://Scripts/Fishing/FishingMachine.gd" id="2_fish"]
+[ext_resource type="Script" uid="uid://dkef6kci6u20p" path="res://Scripts/Player/CameraZoom.gd" id="3_zoom"]
+[ext_resource type="Texture2D" uid="uid://c2kyj855oj0kn" path="res://Assets/Sprites/Chara/mancing left (1).png" id="4_crkm8"]
+[ext_resource type="Texture2D" uid="uid://dpwyxg3gncohe" path="res://Assets/Sprites/Chara/Walk back (2).png" id="4_qkam4"]
+[ext_resource type="Texture2D" uid="uid://ba6yyq8c6m3sf" path="res://Assets/Sprites/Chara/mancing right (1).png" id="5_j230w"]
+[ext_resource type="Texture2D" uid="uid://f6wt80w1jklq" path="res://Assets/Sprites/Chara/Walk back (4).png" id="5_w67ft"]
+[ext_resource type="Texture2D" uid="uid://cu86c3s7g701c" path="res://Assets/Sprites/Chara/Walk front (4).png" id="8_0aity"]
+[ext_resource type="Texture2D" uid="uid://dcfqkvpjwem0l" path="res://Assets/Sprites/Chara/Walk front (2).png" id="9_hgdn8"]
+[ext_resource type="Texture2D" uid="uid://dhh6hp1k0psn4" path="res://Assets/Sprites/Chara/Walk left (1).png" id="11_yheof"]
+[ext_resource type="Texture2D" uid="uid://fdv1xpgxg070" path="res://Assets/Sprites/Chara/Walk left (4).png" id="12_ejhnn"]
+[ext_resource type="Texture2D" uid="uid://g7tni6kcg3ts" path="res://Assets/Sprites/Chara/Walk left (3).png" id="13_cd6b6"]
+[ext_resource type="Texture2D" uid="uid://d22m4ek0b8h05" path="res://Assets/Sprites/Chara/Walk left (2).png" id="14_xggc7"]
+[ext_resource type="Texture2D" uid="uid://behmepdx0isl0" path="res://Assets/Sprites/Chara/Walk right (1).png" id="15_rhvgf"]
+[ext_resource type="Texture2D" uid="uid://deqj2myyqq2hk" path="res://Assets/Sprites/Chara/Walk right (2).png" id="16_abqr1"]
+[ext_resource type="Texture2D" uid="uid://b6816ew07ts4x" path="res://Assets/Sprites/Chara/Walk right (3).png" id="17_rbvjg"]
+[ext_resource type="Texture2D" uid="uid://cn7l4yr56safd" path="res://Assets/Sprites/Chara/Walk right (4).png" id="18_bydt1"]
+
+[sub_resource type="RectangleShape2D" id="shape_body"]
+size = Vector2(12, 14)
+
+[sub_resource type="RectangleShape2D" id="shape_interact"]
+size = Vector2(56, 56)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_7n77a"]
+animations = [{
+"frames": [],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_crkm8")
+}],
+"loop": 1,
+"name": &"fishing_left",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_j230w")
+}],
+"loop": 1,
+"name": &"fishing_right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_qkam4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_w67ft")
+}],
+"loop": 1,
+"name": &"walk_back",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("8_0aity")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_hgdn8")
+}],
+"loop": 1,
+"name": &"walk_front",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("11_yheof")
+}, {
+"duration": 1.0,
+"texture": ExtResource("12_ejhnn")
+}, {
+"duration": 1.0,
+"texture": ExtResource("13_cd6b6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("14_xggc7")
+}],
+"loop": 1,
+"name": &"walk_left",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("15_rhvgf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("16_abqr1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_rbvjg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("18_bydt1")
+}],
+"loop": 1,
+"name": &"walk_right",
+"speed": 5.0
+}]
+
+[node name="Player" type="CharacterBody2D" unique_id=1372492830]
+script = ExtResource("1_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2006265020]
+shape = SubResource("shape_body")
+
+[node name="InteractArea" type="Area2D" parent="." unique_id=1950465671]
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea" unique_id=594432726]
+shape = SubResource("shape_interact")
+
+[node name="FishingMachine" type="Node2D" parent="." unique_id=1032641963]
+script = ExtResource("2_fish")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1873963638]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+script = ExtResource("3_zoom")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1879188676]
+sprite_frames = SubResource("SpriteFrames_7n77a")
+animation = &"fishing_right"

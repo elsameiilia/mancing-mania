@@ -1,0 +1,125 @@
+extends CharacterBody2D
+## Player — gerak 4 arah + routing interaksi kontekstual (F).
+
+const SPEED := 90.0
+
+@onready var _machine: FishingMachine = $FishingMachine
+@onready var _interact: Area2D = $InteractArea
+@onready var _anim: AnimatedSprite2D = $AnimatedSprite2D # <-- Tambahan baru
+
+var _zones: Array = []
+var _facing := Vector2.DOWN
+
+func _ready() -> void:
+	add_to_group("player")
+	_interact.area_entered.connect(_on_zone_enter)
+	_interact.area_exited.connect(_on_zone_exit)
+	SignalBus.equipped_slots_updated.connect(_refresh_prompt)
+
+func _physics_process(_delta: float) -> void:
+	if GameManager.ui_open:
+		velocity = Vector2.ZERO
+	else:
+		velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * SPEED
+		if velocity.length_squared() > 1.0:
+			var nf := velocity.normalized()
+			if nf != _facing:
+				_facing = nf
+	move_and_slide()
+	_update_animation()
+
+func _is_fishing() -> bool:
+	return _machine.state != FishingMachine.State.IDLE
+
+func _update_animation() -> void:
+	if _is_fishing():
+		var fish_dir := "left" if _facing.x <0 else "right"
+		_anim.play("fishing_" + fish_dir)
+		return
+		
+	var dir_name := "front"
+	if abs(_facing.x) > abs(_facing.y):
+		dir_name = "right" if _facing.x > 0 else "left"
+	else:
+		dir_name = "front" if _facing.y > 0 else "back"
+
+	if velocity.length_squared() > 1.0:
+		_anim.play("walk_" + dir_name)
+	else:
+		_anim.play("walk_" + dir_name)
+		_anim.stop()
+		_anim.frame = 0
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("interact"):
+		return
+	# F saat toko terbuka = tutup toko
+	if GameUI.shop_visible():
+		GameUI.close_shop()
+		get_viewport().set_input_as_handled()
+		return
+	if GameManager.ui_open:
+		return
+	# Stage 2 (nibble) atau sedang cast: F jangan dipakai buat zona
+	if _machine.on_interact():
+		get_viewport().set_input_as_handled()
+		return
+	var z = _pick_zone()
+	if z == null:
+		return
+	get_viewport().set_input_as_handled()
+	if z.is_in_group("fishing_zone"):
+		_machine.start_fishing(str(z.get("map_id")))
+	elif z.is_in_group("shop_zone"):
+		GameUI.open_shop()
+	elif z.is_in_group("unlock_booth"):
+		_unlock(z)
+
+func _unlock(z) -> void:
+	var map_id := str(z.get("map_id"))
+	if z.is_unlocked():
+		GameManager.notify("Sudah terbuka: " + str(DataManager.MAPS[map_id]["name"]))
+	elif GameManager.try_unlock_map(map_id):
+		SFX.play("coin")
+		GameManager.notify("Berhasil dibuka: " + str(DataManager.MAPS[map_id]["name"]))
+	else:
+		GameManager.notify("Koin kurang (%d)" % z.cost())
+
+func _pick_zone():
+	var best = null
+	var best_rank := 99
+	for z in _zones:
+		var rank := 3
+		if z.is_in_group("shop_zone"):
+			rank = 1
+		elif z.is_in_group("fishing_zone"):
+			rank = 2
+		if rank < best_rank:
+			best_rank = rank
+			best = z
+	return best
+
+func _refresh_prompt() -> void:
+	var z = _pick_zone()
+	var text := ""
+	if z != null:
+		if z.is_in_group("fishing_zone"):
+			text = "[F] Kail" if GameManager.has_rod_equipped() else "Butuh pancingan (B -> E)"
+		elif z.is_in_group("shop_zone"):
+			text = "[F] Toko"
+		elif z.is_in_group("unlock_booth") and z.is_unlocked():
+			text = str(DataManager.MAPS[z.get("map_id")]["name"]) + " — terbuka"
+		elif z.is_in_group("unlock_booth"):
+			text = "[F] Buka %s (%d)" % [str(DataManager.MAPS[z.get("map_id")]["name"]), z.cost()]
+	SignalBus.prompt_changed.emit(text)
+
+func _on_zone_enter(a: Area2D) -> void:
+	if not _zones.has(a):
+		_zones.append(a)
+	if a.is_in_group("fishing_zone"):
+		GameManager.current_map_id = str(a.get("map_id"))
+	_refresh_prompt()
+
+func _on_zone_exit(a: Area2D) -> void:
+	_zones.erase(a)
+	_refresh_prompt()
