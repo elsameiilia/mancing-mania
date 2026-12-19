@@ -93,7 +93,7 @@ func _refresh() -> void:
 			if e["is_equipped"]:
 				txt = "[E] " + txt
 			_slots[i].text = txt
-			_slots[i].icon = DataManager.fish_icon(id)
+			_slots[i].icon = DataManager.item_icon(id)
 			_slots[i].icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_slots[i].expand_icon = false
 			_slots[i].add_theme_color_override("font_color", _item_color(id))

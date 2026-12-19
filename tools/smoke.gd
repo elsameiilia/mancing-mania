@@ -108,6 +108,12 @@ func _run_interactive() -> void:
 		for fn in ["shop_visible", "open_shop", "close_shop", "toggle_bag", "open_minigame"]:
 			if not gui.has_method(fn):
 				fails.append("GameUI." + fn + " tidak ada")
+		if gui.get("catch_popup") == null:
+			fails.append("GameUI.catch_popup hilang")
+		else:
+			gui.catch_popup.show_catch("fish_waderes", 1)
+			if not gui.catch_popup.visible:
+				fails.append("CatchPopup tidak muncul saat fish_caught")
 
 	var player_scn = load("res://Scenes/Entities/Player.tscn")
 	var pl = player_scn.instantiate()

@@ -34,7 +34,7 @@ const WEIGHTS := {
 
 const BAITS := {
 	"bait_bobber": {"name": "Bobber", "price": 20, "bonus": 0.01},
-	"bait_seaweed": {"name": "Seaweed", "price": 50, "bonus": 0.03},
+	"bait_seaweed": {"name": "Seaweed", "price": 50, "bonus": 0.03, "icon": "res://Assets/Sprites/Tools/seaweed.png"},
 	"bait_worm": {"name": "Worm", "price": 70, "bonus": 0.05},
 }
 
@@ -67,6 +67,17 @@ func rarity_color(rarity: String) -> Color:
 func fish_icon(id: String) -> Texture2D:
 	if FISH.has(id):
 		var path := str(FISH[id]["icon"])
+		if path != "" and ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+## Ikon item apa pun (ikan, umpan, pancingan) — dipakai CatchPopup & BagUI.
+func item_icon(id: String) -> Texture2D:
+	var icon := fish_icon(id)
+	if icon != null:
+		return icon
+	if BAITS.has(id) and BAITS[id].has("icon"):
+		var path := str(BAITS[id]["icon"])
 		if path != "" and ResourceLoader.exists(path):
 			return load(path)
 	return null

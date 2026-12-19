@@ -79,6 +79,7 @@ Requires a Fishing Rod equipped in one of the 2 active slots. When the player st
 
 ## 5. World Progression & Maps (Water Areas)
 There are 3 distinct fishing areas. Traveling between areas is handled via map transitions/booths triggered with `F` (`interact`):
+**Catatan: ketiga area ini BUKAN scene terpisah — semuanya ada di SATU peta (`Scene/Map/map_main.tscn`), cuma beda posisi/lokasi di map.** Perbedaan area ditandai oleh node `FishingZone` dengan `map_id` yang berbeda.
 
 | Area ID | Area Name | Environment Type | Unlock Cost | Unlock Mechanic |
 | :--- | :--- | :--- | :--- | :--- |
@@ -153,19 +154,61 @@ Semua aset visual/audio saat ini **placeholder** (kotak/label berwarna + shape b
 
 | # | Placeholder sekarang | File yang diedit | Cara mengganti |
 | :-- | :-- | :-- | :-- |
-| 1 | Player: kotak biru14x16 + titik arah (digambar via `_draw()`) | `Scripts/Player/Player.gd` → `func _draw()` | Hapus isi `_draw()`, tambah node `Sprite2D` di `Scenes/Entities/Player.tscn`, set `texture` ke sprite jalan (16x16, 4 arah) |
+| 1 | ~~Player: kotak biru~~ **SUDAH ADA** — `AnimatedSprite2D` di `Scenes/Entities/Player.tscn`, animasi `walk_front/back/left/right` (4 frame) + `fishing_left/right` | `Assets/Sprites/Chara/` | Tambah/ganti frame: `Walk *.png` (jalan 4 arah) & `mancing left/right (1).png` (animasi mancing). Tambah frame baru = tambah di `SpriteFrames` di Editor, jangan ubah kode |
 | 2 | Bobber mancing + tanda `!` (digambar via `_draw()`) | `Scripts/Fishing/FishingMachine.gd` → `func _draw()` | Hapus isi `_draw()`, tambah `Sprite2D` anak node di `Player.tscn` (di bawah `FishingMachine`), toggle `visible` sesuai `state` |
 | 3 | Kolam/zona toko/loket: kotak transparan berwarna (biru/cokelat/ungu) | `Scripts/World/FishingZone.gd`, `ShopZone.gd`, `UnlockBooth.gd` → `func _draw()` | Hapus isi `_draw()`, ganti dengan sprite dekorasi. **Jangan hapus `collision_layer = 2` dan `add_to_group(...)`** — itu deteksi interaksi Player |
-| 4 | Ikon item di Bag/HUD: teks nama berwarna (warna dari `RARITY_COLOR`) | `Scripts/UI/BagUI.gd` → `_item_color()` dan `_refresh()` | Tambahkan `TextureRect` per slot, `texture = load("res://Assets/Sprites/fish_waderes.png")`, sembunyikan Label |
-| 5 | Ikon ikan di minigame: kotak merah | `Scripts/UI/MinigameUI.gd` → `open()` (`_fish` = ColorRect) | Ganti `_fish` ColorRect dengan `TextureRect`, atau set `texture` dari `Assets/Sprites/` sesuai `item_id` |
+| 4 | ~~Ikon item~~ **SUDAH ADA** — semua ikan + can pakai asli dari `Assets/Sprites/Fish/`, seaweed dari `Assets/Sprites/Tools/` | `Scripts/Autoload/DataManager.gd` → `const FISH` / `const BAITS`, key `icon` | Ganti path `icon` per item. File baru drop di `Assets/Sprites/Fish/` atau `Tools/` |
+| 5 | ~~Ikan di minigame~~ **DESAIN**: species disembunyikan, pakai lingkaran placeholder abu-abu (by design, biar penasaran) | `Scripts/UI/MinigameUI.gd` → `_fish` (Panel + StyleBoxFlat radius 10) | Ubah warna/ukuran di `_ready()`. Species asli muncul di popup hasil (item 11) |
+| 11 | **Catch popup "you got:"** — tampil saat ikan didapat: gambar ikan + `nama | rarity`, auto masuk tas | `Scripts/UI/CatchPopup.gd` | Ubah layout (`SHOW_TIME` = lama tampil, posisi Panel, font). Ikon otomatis ikut `DataManager.item_icon()` |
 | 6 | Bar hijau minigame: ColorRect polos | `Scripts/UI/MinigameUI.gd` → `_ready()` (`_bar`) | Ganti `color`, atau pakai `StyleBoxFlat`/texture strip |
 | 7 | Warna rarity (kuning=Legendary, dst) | `Scripts/Autoload/DataManager.gd` → `const RARITY_COLOR` | Ubah `Color(...)` per rarity, atau ganti pemakaian warna dengan ikon rarity di file #4 |
 | 8 | Font bawaan Godot | `project.godot` → `gui/theme/custom_font` | Drop `.ttf` di `Assets/Fonts/`, set sebagai default font di Project Settings → GUI → Theme |
 | 9 | **Audio: belum ada file sama sekali** (silent) | taruh file di `Assets/Audio/` dengan nama persis: `splash.wav`, `reel.wav`, `ui.wav`, `coin.wav`, `bgm.ogg` | Otomatis ke-load oleh `Scripts/Autoload/SFX.gd` — tidak perlu ubah kode |
-| 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Ini **bukan map final**. Scene map asli nanti di `Scenes/Maps/`. Set main scene di Project Settings → Application → Run → Main Scene |
+| 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Uji cepat saja. **Main scene = `Scene/Map/map_main.tscn`** (sudah diset di `project.godot`) |
 
 ### Struktur yang sudah jadi (tidak perlu diubah)
 - **Autoload:** `SignalBus`, `DataManager`, `GameManager`, `SFX`, `GameUI` — terdaftar di `project.godot`.
 - **Input:** 8 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`) sudah dikonfigurasi di `project.godot` sesuai §2.
 - **Zona interaksi:** taruh `Area2D` + `CollisionShape2D` (Rectangle) di map, lalu attach script `FishingZone.gd` / `ShopZone.gd` / `UnlockBooth.gd`. Set `map_id` (`map_1`/`map_2`/`map_3`) di Inspector. Player otomatis deteksi lewat `collision_layer = 2`.
 - **Uji logika:** `godot --headless --path . res://tools/smoke.tscn` → harus cetak `SMOKE PASS`.
+
+---
+
+## 10. Checklist Edit Map (`Scene/Map/map_main.tscn`)
+
+Map adalah **satu scene** yang terus diedit di editor. Saat menambah kolam/objek baru, sesuaikan yang berikut:
+
+### A. Zona mancing (WAJIB)
+1. Geser/resize node `FishingZone` supaya menutup kolam baru.
+2. Kolam lebih dari satu? Copy-paste node `FishingZone` — bisa banyak, Player mendeteksi otomatis.
+3. **`map_id` di Inspector = loot table area itu** (paling penting):
+   - `map_1` = Blater River (loot mudah)
+   - `map_2` = Mas Edi Blater Fishing Pond
+   - `map_3` = Blater Sea (loot susah)
+   - Salah set = ikan langka muncul di area pemula.
+
+### B. Collision tile (per TileMapLayer)
+Pilih node TileMapLayer → panel **TileSet** di bawah → tab **Paint → Physics Layer 0** → pilih ubin → gambar poligon:
+
+| Objek | Layer TileMap | Collision | Catatan |
+| :-- | :-- | :-- | :-- |
+| Kolam | `GroundLayer` | Full 1 ubin di SEMUA ubin air | Biar karakter tertahan di tepi, tidak nyemplung |
+| Rumah/Toko | `DecorLayer` | Badan/dinding saja; **atap paling atas TANPA collision** | Kepala karakter bisa terlihat di balik atap |
+| Pohon | `DecorLayer` | HANYA 1 ubin batang paling bawah | Daun atas dilewati karakter |
+| Pagar | `DecorLayer` | Full tiap ubin | Tidak bisa ditembus |
+
+### C. Zona interaksi lain
+- `ShopZone` → geser ke depan pintu toko.
+- Loket buka area berbayar: copy node `ShopZone`, ganti script-nya ke `Scripts/World/UnlockBooth.gd`, set `map_id` tujuan di Inspector.
+
+### D. Spawn player & kamera
+- Spawn: node `Player` → ubah `position` di Inspector.
+- Batas kamera (opsional, kalau map besar): anak `Camera2D` di Player → Inspector → **Limit** (Left/Top/Right/Bottom).
+
+### E. Yang TIDAK perlu disentuh saat edit map
+- Tile paint/decor bebas — gameplay cuma dipengaruhi collision + posisi zona.
+- Data ikan/harga/umpan → `DataManager.gd`, bukan map.
+
+### F. Tools
+- `tools/build_map.gd` — **JANGAN dijalankan lagi** (regenerate map, menimpa editan).
+- `tools/add_gameplay_nodes.gd` — aman (idempoten, cuma menambah Player + 2 zona; node lama diganti dengan nama sama).

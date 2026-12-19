@@ -6,6 +6,8 @@ var bag: BagUI
 var shop: ShopUI
 var minigame: MinigameUI
 
+var catch_popup: CatchPopup
+
 func _ready() -> void:
 	hud = HUD.new()
 	add_child(hud)
@@ -15,6 +17,8 @@ func _ready() -> void:
 	add_child(shop)
 	minigame = MinigameUI.new()
 	add_child(minigame)
+	catch_popup = CatchPopup.new()
+	add_child(catch_popup)
 	SignalBus.minigame_start.connect(open_minigame)
 
 func _process(_delta: float) -> void:
