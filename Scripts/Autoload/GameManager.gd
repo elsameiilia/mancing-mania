@@ -1,17 +1,21 @@
 extends Node
-## GameManager — koin, tas 15 slot, 2 slot equip, unlock peta.
+## GameManager — koin, tas 15 slot, pancingan otomatis + 1 umpan aktif, unlock peta.
 
 const MAX_BAG_SLOTS := 15
 const MAX_EQUIP_SLOTS := 2
+## Kapasitas tumpukan per slot: ikan maks 10, umpan maks 99, pancingan 1 unit.
+const MAX_FISH_STACK := 10
+const MAX_STACK := 99
 ## Start kit pemain baru (belum ada sistem save — berlaku tiap game dibuka).
 const START_COINS := 50
 const START_BAIT := "bait_bobber"
 const START_BAIT_QTY := 10
 
 var coins: int = START_COINS
-## Array of { "item_id": String, "quantity": int, "is_equipped": bool }
+## Array of { "item_id": String, "quantity": int }
 var bag: Array = []
-var equipped: Array = ["", ""]  # 2 slot: [rod, bait]
+## Umpan aktif (boleh kosong). Pancingan tidak perlu equip: yang terbaik otomatis dipakai.
+var active_bait: String = ""
 var unlocked_maps: Dictionary = {"map_1": true, "map_2": false, "map_3": false}
 ## True kalau ada UI (bag/shop/minigame) terbuka — Player blok gerak saat ini.
 var ui_open := false
@@ -24,9 +28,9 @@ func notify(msg: String) -> void:
 	SignalBus.notify.emit(msg)
 
 func _ready() -> void:
+	# Pancingan tidak di-equip manual: rod terbaik yang dimiliki otomatis aktif.
 	add_item("rod_basic", 1)
-	equip_item("rod_basic")
-	# Umpan awal sengaja tidak auto-equip: pemain belajar B -> pilih umpan -> E.
+	# Umpan awal tidak auto-dipakai: pemain memilih umpan di tas (klik baris umpan).
 	add_item(START_BAIT, START_BAIT_QTY)
 
 # --- koin ---
@@ -50,79 +54,118 @@ func bag_find(item_id: String) -> int:
 			return i
 	return -1
 
+## Batas tumpukan per slot: pancingan 1, ikan 10, umpan 99.
+func stack_limit(item_id: String) -> int:
+	if DataManager.RODS.has(item_id):
+		return 1
+	if DataManager.FISH.has(item_id):
+		return MAX_FISH_STACK
+	return MAX_STACK
+
+## Total quantity item di semua stack (satu item_id bisa lebih dari 1 slot kalau > 99).
+func item_count(item_id: String) -> int:
+	var n := 0
+	for entry in bag:
+		if entry["item_id"] == item_id:
+			n += int(entry["quantity"])
+	return n
+
+## Tambah item: isi stack yang belum penuh dulu, sisanya buka slot baru.
+## Return false kalau ada sisa yang tidak muat (stack penuh semua & 15 slot terpakai).
 func add_item(item_id: String, qty: int = 1) -> bool:
-	var idx := bag_find(item_id)
-	if idx >= 0:
-		bag[idx]["quantity"] = int(bag[idx]["quantity"]) + qty
-	else:
-		if bag.size() >= MAX_BAG_SLOTS:
-			return false
-		bag.append({"item_id": item_id, "quantity": qty, "is_equipped": false})
+	if qty <= 0:
+		return true
+	var limit := stack_limit(item_id)
+	var remaining := qty
+	for entry in bag:
+		if remaining <= 0:
+			break
+		if entry["item_id"] == item_id and int(entry["quantity"]) < limit:
+			var room := limit - int(entry["quantity"])
+			var take := mini(room, remaining)
+			entry["quantity"] = int(entry["quantity"]) + take
+			remaining -= take
+	while remaining > 0 and bag.size() < MAX_BAG_SLOTS:
+		var put := mini(limit, remaining)
+		bag.append({"item_id": item_id, "quantity": put})
+		remaining -= put
 	SignalBus.bag_updated.emit()
-	return true
+	return remaining <= 0
 
 func remove_item(item_id: String, qty: int = 1) -> void:
-	var idx := bag_find(item_id)
-	if idx < 0:
-		return
-	bag[idx]["quantity"] = int(bag[idx]["quantity"]) - qty
-	if int(bag[idx]["quantity"]) <= 0:
-		if bag[idx]["is_equipped"]:
-			unequip_item(item_id)
-		bag.remove_at(idx)
+	var remaining := qty
+	var i := bag.size() - 1
+	while remaining > 0 and i >= 0:
+		if bag[i]["item_id"] == item_id:
+			var take := mini(int(bag[i]["quantity"]), remaining)
+			bag[i]["quantity"] = int(bag[i]["quantity"]) - take
+			remaining -= take
+			if int(bag[i]["quantity"]) <= 0:
+				bag.remove_at(i)
+		i -= 1
+	# Umpan aktif habis -> otomatis kosong.
+	if active_bait == item_id and item_count(item_id) <= 0:
+		active_bait = ""
+		SignalBus.equipped_slots_updated.emit()
 	SignalBus.bag_updated.emit()
 
 func bag_full_for(item_id: String) -> bool:
-	return bag.size() >= MAX_BAG_SLOTS and bag_find(item_id) < 0
+	var limit := stack_limit(item_id)
+	for entry in bag:
+		if entry["item_id"] == item_id and int(entry["quantity"]) < limit:
+			return false
+	return bag.size() >= MAX_BAG_SLOTS
 
-# --- equip 2 slot ---
+## Sisa ruang tas untuk item (stack yang belum penuh + slot kosong × batas tumpukan).
+## Dipakai toko untuk clamp jumlah beli (Beli 5/Beli maks).
+func bag_room_for(item_id: String) -> int:
+	var limit := stack_limit(item_id)
+	var room := 0
+	for entry in bag:
+		if entry["item_id"] == item_id and int(entry["quantity"]) < limit:
+			room += limit - int(entry["quantity"])
+	room += (MAX_BAG_SLOTS - bag.size()) * limit
+	return maxi(0, room)
 
-func is_equipped(item_id: String) -> bool:
-	return item_id in equipped
+# --- pancingan otomatis & umpan aktif ---
 
-func equip_item(item_id: String) -> bool:
-	if bag_find(item_id) < 0 or is_equipped(item_id):
+## Pancingan terbaik yang dimiliki (bar_bonus tertinggi); "" kalau belum punya.
+func active_rod() -> String:
+	var best := ""
+	var best_bonus := -INF
+	for id in DataManager.RODS:
+		if bag_find(id) < 0:
+			continue
+		var bonus := float(DataManager.RODS[id]["bar_bonus"])
+		if bonus > best_bonus:
+			best_bonus = bonus
+			best = id
+	return best
+
+func has_rod_equipped() -> bool:
+	return active_rod() != ""
+
+func equipped_bait() -> String:
+	return active_bait
+
+func is_bait_active(id: String) -> bool:
+	return active_bait != "" and active_bait == id
+
+## Pasang/lepas umpan aktif. Hanya umpan yang punya stok. Return true kalau sekarang aktif.
+func toggle_bait(id: String) -> bool:
+	if not DataManager.BAITS.has(id):
 		return false
-	var slot := equipped.find("")
-	if slot < 0:
+	if active_bait == id:
+		active_bait = ""
+		SignalBus.equipped_slots_updated.emit()
 		return false
-	equipped[slot] = item_id
-	_sync_equipped_flags()
+	if item_count(id) <= 0:
+		return false
+	active_bait = id
 	SignalBus.equipped_slots_updated.emit()
 	return true
 
-func unequip_item(item_id: String) -> void:
-	var slot := equipped.find(item_id)
-	if slot < 0:
-		return
-	equipped[slot] = ""
-	_sync_equipped_flags()
-	SignalBus.equipped_slots_updated.emit()
-
-## Toggle dari Bag UI. Hanya dipanggil saat bag terbuka.
-func toggle_equip(item_id: String) -> bool:
-	if is_equipped(item_id):
-		unequip_item(item_id)
-		return false
-	return equip_item(item_id)
-
-func _sync_equipped_flags() -> void:
-	for entry in bag:
-		entry["is_equipped"] = entry["item_id"] in equipped
-
-func equipped_bait() -> String:
-	for id in equipped:
-		if id.begins_with("bait_"):
-			return id
-	return ""
-
-func has_rod_equipped() -> bool:
-	for id in equipped:
-		if id.begins_with("rod_"):
-			return true
-	return false
-
-## Konsumsi 1 umpan saat STRIKE_MINIGAME mulai. Auto-unequip kalau stack habis.
+## Konsumsi 1 umpan saat STRIKE_MINIGAME mulai. Auto-kosong kalau stok habis (lihat remove_item).
 func consume_equipped_bait() -> void:
 	var bait := equipped_bait()
 	if bait == "":
@@ -145,10 +188,9 @@ func try_unlock_map(map_id: String) -> bool:
 	SignalBus.map_unlocked.emit(map_id)
 	return true
 
-## Tambahan ukuran green bar dari rod yang lagi di-equip (game_guide.md §7.B).
+## Tambahan ukuran green bar dari rod aktif (otomatis rod terbaik; game_guide.md §7.B).
 func rod_bar_bonus() -> float:
-	var bonus := 0.0
-	for id in equipped:
-		if id.begins_with("rod_") and DataManager.RODS.has(id):
-			bonus += float(DataManager.RODS[id]["bar_bonus"])
-	return bonus
+	var id := active_rod()
+	if id == "":
+		return 0.0
+	return float(DataManager.RODS[id]["bar_bonus"])

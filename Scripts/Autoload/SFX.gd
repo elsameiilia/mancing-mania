@@ -8,6 +8,10 @@ const FILES := {
 	"ui": "res://Assets/Audio/ui.wav",
 	"coin": "res://Assets/Audio/coin.wav",
 	"bgm": "res://Assets/Audio/bgm.ogg",
+	# VO toko opsional: file belum ada = otomatis silent (tanpa ubah kode).
+	"vo_shop_hello": "res://Assets/Audio/vo_shop_hello.wav",
+	"vo_shop_buy": "res://Assets/Audio/vo_shop_buy.wav",
+	"vo_shop_sell": "res://Assets/Audio/vo_shop_sell.wav",
 }
 
 var _players: Dictionary = {}

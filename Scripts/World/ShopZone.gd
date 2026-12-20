@@ -5,21 +5,13 @@ class_name ShopZone
 
 @export var shopkeeper_name := "Pak Toko"
 @export var hello_lines: Array[String] = [
-	"Ada yang bisa dibantu?",
-	"Mau beli atau jual?",
-	"Silakan lihat-lihat dulu, hehe.",
+	"welcomeeee!!",
 ]
 @export var buy_lines: Array[String] = [
-	"Tangkep ikan banyak banyak ye!",
-	"Umpan seger nih, borong aja!",
-	"Pancingan pro bikin bar mancing lebih panjang lho!",
-	"Koinnya jangan ditabung mulu, beli umpan dong!",
+	"mantep, beli lagi ya ntar",
 ]
 @export var sell_lines: Array[String] = [
-	"Mantep nih ikan!",
-	"Wih, ikannya gede-gede! Sini aku beli.",
-	"Lumayan nih buat lauk keluarga.",
-	"Ikan segar langsung dihargai mahal!",
+	"bagus nih tangkepannya",
 ]
 
 func _ready() -> void:

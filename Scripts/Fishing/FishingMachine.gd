@@ -26,7 +26,7 @@ func start_fishing(map_id: String, zone_center: Vector2 = Vector2.ZERO) -> bool:
 	if state != State.IDLE:
 		return false
 	if not GameManager.has_rod_equipped():
-		GameManager.notify("Butuh pancingan — buka tas (B), pilih, tekan E")
+		GameManager.notify("Butuh pancingan — beli pancingan dulu di toko")
 		return false
 	if not GameManager.is_map_unlocked(map_id):
 		var cost := int(DataManager.MAPS.get(map_id, {}).get("unlock_cost", 0))

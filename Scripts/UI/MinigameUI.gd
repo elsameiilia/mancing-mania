@@ -1,17 +1,30 @@
 extends Control
 class_name MinigameUI
 ## Bar hijau naik saat minigame_reel ditahan, turun oleh gravitasi.
-## Ikan harus berada di dalam bar hijau agar progress terisi.
+## Menang: tahan ikan di dalam bar hijau selama HOLD_WIN_TIME (5 dtk) -> langsung selesai.
+## Bar progres di kiri = penanda waktu keseluruhan (TIME_LIMIT); habis = ikan kabur.
 
 const TRACK_W := 48.0
 const TRACK_H := 320.0        # memanjang vertikal (dulu 240)
 const BASE_BAR_H := 64.0
 const PANEL_W := 150.0
-const PANEL_H := 376.0        # 12 + 320 track + 44 hint
+const PANEL_H := 396.0        # 12 + 320 track + 64 hint 2 baris
+const HOLD_WIN_TIME := 5.0    # total detik ikan di dalam bar hijau untuk menang instan
+const TIME_LIMIT := 20.0      # batas waktu keseluruhan minigame (detik)
+const HOLD_DECAY_RATE := 0.5  # hold berkurang 0.5x saat ikan di luar bar hijau
+## Fisika bar hijau (dilunakkan supaya tidak terlalu sensitif).
+const REEL_ACCEL := 420.0
+const GRAVITY_ACCEL := 480.0
+const BAR_MAX_SPEED := 220.0
+## Gerak ikan: liar seperti versi awal, tapi turunnya diperlambat (tidak langsung drop).
+const FISH_SPEED_MIN := 60.0
+const FISH_SPEED_RANGE := 180.0
+const FISH_DOWN_FACTOR := 0.5
 
 var _item_id := ""
 var _difficulty := 0.5
-var _progress := 50.0
+var _progress := 100.0        # sisa waktu keseluruhan (0..100)
+var _hold_time := 0.0         # akumulasi waktu ikan di dalam bar hijau
 var _bar_y := 0.0      # posisi atas bar hijau (lokal track)
 var _bar_vel := 0.0
 var _fish_y := 0.0
@@ -24,6 +37,7 @@ var _track: Control
 var _bar: ColorRect
 var _fish: Panel
 var _prog_bar: ProgressBar
+var _hint: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -72,13 +86,13 @@ func _ready() -> void:
 	_prog_bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
 	_panel.add_child(_prog_bar)
 
-	var hint := Label.new()
-	hint.text = "Tahan F / Spasi / Klik"
-	hint.position = Vector2(10, 12 + TRACK_H + 8)
-	hint.size = Vector2(PANEL_W - 20, 24)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	_panel.add_child(hint)
+	_hint = Label.new()
+	_hint.text = "Tahan F / Spasi / Klik"
+	_hint.position = Vector2(8, 12 + TRACK_H + 6)
+	_hint.size = Vector2(PANEL_W - 16, 46)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 11)
+	_panel.add_child(_hint)
 
 ## Pastikan root full-rect lalu tempatkan panel sesuai ukuran viewport sekarang.
 func _fit_viewport() -> void:
@@ -91,7 +105,8 @@ func open(item_id: String) -> void:
 		return
 	_item_id = item_id
 	_difficulty = float(DataManager.FISH[item_id]["difficulty"])
-	_progress = 50.0
+	_progress = 100.0
+	_hold_time = 0.0
 	_bar_y = (TRACK_H - _bar_h()) * 0.5
 	_bar_vel = 0.0
 	_fish_y = TRACK_H * 0.5
@@ -126,10 +141,10 @@ func _process(delta: float) -> void:
 	if _input_grace > 0.0:
 		_input_grace -= delta
 	if _input_grace <= 0.0 and Input.is_action_pressed("minigame_reel"):
-		_bar_vel -= 600.0 * delta
+		_bar_vel -= REEL_ACCEL * delta
 	else:
-		_bar_vel += 700.0 * delta
-	_bar_vel = clampf(_bar_vel, -420.0, 420.0)
+		_bar_vel += GRAVITY_ACCEL * delta
+	_bar_vel = clampf(_bar_vel, -BAR_MAX_SPEED, BAR_MAX_SPEED)
 	_bar_y += _bar_vel * delta
 	var bh := _bar_h()
 	if _bar_y < 0.0:
@@ -139,26 +154,33 @@ func _process(delta: float) -> void:
 		_bar_y = TRACK_H - bh
 		_bar_vel = 0.0
 
-	# Ikan: makin tinggi difficulty makin cepat & liar.
+	# Ikan: makin tinggi difficulty makin cepat & liar (target ke seluruh track),
+	# hanya kecepatan turun yang dikurangi supaya tidak langsung drop.
 	_fish_timer -= delta
 	if _fish_timer <= 0.0:
 		_fish_timer = randf_range(0.3, 0.9) / (0.5 + _difficulty)
 		_fish_target = randf_range(8.0, TRACK_H - 8.0)
-	var fish_speed := 60.0 + 180.0 * _difficulty
+	var fish_speed := FISH_SPEED_MIN + FISH_SPEED_RANGE * _difficulty
+	# Layar: y membesar ke bawah -> target > posisi sekarang = ikan turun.
+	if _fish_target > _fish_y:
+		fish_speed *= FISH_DOWN_FACTOR
 	_fish_y = move_toward(_fish_y, _fish_target, fish_speed * delta)
 
-	# Progress: ikan di dalam bar = isi, di luar = kosong.
+	# Hold: ikan di dalam bar hijau = tahan bertambah; di luar = berkurang pelan (tidak langsung nol).
 	var pad := 6.0
 	var inside := _fish_y >= _bar_y + pad and _fish_y <= _bar_y + bh - pad
 	if inside:
-		_progress += 30.0 * delta
+		_hold_time += delta
 	else:
-		_progress -= (12.0 + 30.0 * _difficulty) * delta
+		_hold_time = maxf(0.0, _hold_time - delta * HOLD_DECAY_RATE)
+
+	# Bar kiri = penanda waktu keseluruhan (selalu turun).
+	_progress -= (100.0 / TIME_LIMIT) * delta
 	_progress = clampf(_progress, 0.0, 100.0)
 
 	_layout()
 
-	if _progress >= 100.0:
+	if _hold_time >= HOLD_WIN_TIME:
 		_end(true)
 	elif _progress <= 0.0:
 		_end(false)
@@ -171,6 +193,7 @@ func _layout() -> void:
 	_fish.position = Vector2(TRACK_W * 0.5 - 10, _fish_y - 10)
 	_fish.size = Vector2(20, 20)
 	_prog_bar.value = _progress
+	_hint.text = "Tahan F / Spasi / Klik\n%.1f / %.1f dtk" % [minf(_hold_time, HOLD_WIN_TIME), HOLD_WIN_TIME]
 
 func _end(won: bool) -> void:
 	visible = false

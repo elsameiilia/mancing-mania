@@ -14,12 +14,14 @@ AI Agent must configure and use the following exact input actions:
 
 | Action Name | Keybindings | Context / Behavior |
 | :--- | :--- | :--- |
-| `move_up`, `move_down`, `move_left`, `move_right` | `W`, `S`, `A`, `D` or `Arrow Keys` | 4-directional top-down movement (disabled while fishing minigame or UI menus are open). |
+| `move_up`, `move_down`, `move_left`, `move_right` | `W`, `S`, `A`, `D` or `Arrow Keys` | 4-directional top-down movement (disabled while fishing minigame or UI menus are open). Saat **tas terbuka**, tombol yang sama dipakai untuk memindahkan pilihan item di grid (panah/WASD). |
 | `interact` | `F` | Context-sensitive toggle trigger: starts casting/fishing when inside a water `Area2D` zone, or opens Shop/Unlock UI when inside a Shop/Booth `Area2D`. Minigame muncul otomatis setelah cast (tanpa tekan `F` lagi). |
 | `toggle_bag` | `B` | Opens or closes the 15-slot Bag (Inventory) UI overlay. |
-| `equip_toggle` | `E` | **Valid ONLY while the Bag UI is open.** Equips or unequips the currently selected item in the bag into one of the 2 active hand/equipment slots. |
+| `equip_toggle` | `E` | Saat **Tas terbuka**: pasang/lepas umpan di slot terpilih (`BagUI.toggle_selected_bait`). Ikan & pancingan diabaikan — pancingan otomatis aktif. |
 | `minigame_reel` | `F`, `Space`, or `Left Click` | Holds the green catch bar up during the Stage 3 fishing minigame. |
-| `cancel_fishing` | `Esc` | Membatalkan mancing di state mana pun (CAST_IDLE / STRIKE_MINIGAME). Batal sebelum tahap Strike **tidak** memotong umpan; batal saat minigame menutup UI minigame dan umpan yang sudah terpakai tetap terpakai. |
+| `cancel_fishing` | `Esc` | Membatalkan mancing di state mana pun (CAST_IDLE / STRIKE_MINIGAME). Batal sebelum tahap Strike **tidak** memotong umpan; batal saat minigame menutup UI minigame dan umpan yang sudah terpakai tetap terpakai. Saat tidak mancing: menutup Tas atau Toko yang sedang terbuka. |
+| `shop_tab_buy` / `shop_tab_sell` | `Q` / `R` | Saat **Toko terbuka**: pindah tab Beli (`Q`) / Jual (`R`). |
+| `shop_action` | `Enter` / `KP Enter` | Saat **Toko terbuka**: jalankan aksi `Beli`/`Jual` sesuai stepper (diabaikan kalau tombol aksi disabled). |
 | `zoom_in` / `zoom_out` | Scroll mouse / `=` `-` | Zoom kamera (default 2.0×, rentang 1.5×–3.0×). |
 
 ---
@@ -51,14 +53,20 @@ res://
 
 ### A. Stackable Inventory (Bag) & 2-Slot Equipment System
 * **Bag Capacity & Stacking Rules:**
-  * Fixed maximum of **15 unique item slots** (`MAX_BAG_SLOTS = 15`).
-  * Opened/closed via key `B` (`toggle_bag`).
-  * **Stacking Behavior:** All items of the same `item_id` stack into a **single slot** regardless of quantity (e.g., 50x Waderes Fish = 1 slot; 20x Worm Bait = 1 slot). A new slot is only occupied when acquiring an item type not currently present in the bag.
-  * **Full Bag Handling:** If `bag.size() >= 15` and a newly caught item does not match any existing `item_id` in the bag, prevent fishing (or discard overflow) and notify the player that the bag is full.
-* **Active Equipment / Held Slots (HUD):**
-  * The player can hold/equip a maximum of **2 items** simultaneously (e.g., 1 Fishing Rod + 1 Bait type).
-  * **HUD Display:** Always display these **2 equipped slots on the main screen HUD** (Stardew Valley-style mini hotbar/gear slots) showing item icons and remaining bait quantity.
-  * **Equip / Unequip Rule:** Equipping and unequipping items can **ONLY** be performed while the Bag UI is open by selecting an item and pressing `E` (`equip_toggle`). Pressing `E` outside the Bag UI does nothing.
+  * Fixed maximum of **15 unique item slots** (`MAX_BAG_SLOTS = 15`), grid **5 kolom × 3 baris**.
+  * Opened/closed via key `B` (`toggle_bag`) atau `Esc` saat tas terbuka.
+  * **Stacking Behavior:** Ikan stack per `item_id` dengan **kapasitas maks 10 per slot** (`GameManager.MAX_FISH_STACK = 10`); umpan maks **99 per slot** (`MAX_STACK = 99`); pancingan **1 slot = 1 unit**. 1 ikan bukan 1 slot — contoh 12x Waderes = 2 slot (10 + 2), 100x Worm = 2 slot (99 + 1). Kalau stack penuh semua dan 15 slot terpakai, item tidak muat.
+  * **Full Bag Handling:** If `bag.size() >= 15` and a newly caught item does not match any existing `item_id` with stack room, prevent fishing (or discard overflow) and notify the player that the bag is full.
+* **Bag UI Layout (Revisi 8 — gaya Stardew, panel 640×404 di tengah):**
+  * **Kiri (kartu profil 168×350):** portrait pemain (`Assets/Sprites/Chara/Walk front (1).png`), nama "Pemancing", **ikon `coin.png` 48×48 di x=14** + total koin **font 20** di kanan ikon (tanpa label `Kekayaan`), lalu **ringkasan umpan yang dimiliki** langsung di bawahnya — tiap jenis umpan yang ada di tas jadi satu baris (ikon + `Nama xN`; baris aktif berborder emas + `(aktif)`) di **x=14 (rata kiri dengan ikon koin)** dan **bisa diklik untuk pasang/lepas**; terakhir `Slot: N / 15`. Tanpa judul bagian; pancingan tidak ditampilkan di profil (tetap di grid).
+  * **Kanan:** header `ISI TAS`, grid 5×3 slot **72×72** (ikon 44×44 nearest, border warna rarity, badge `xN` kanan-bawah, badge emas **`E`** hanya di slot umpan aktif), lalu **strip detail** item terpilih (nama, rarity/harga jual atau efek umpan, hint `[E] pasang / lepas` untuk umpan) + tombol **`Buang 1`** (menghapus 1 unit item terpilih; dipakai untuk membuang `Can` yang harga jualnya 0) + tombol **`Pakai`/`Lepas`** (hanya umpan). Ikan & pancingan tidak punya logika equip (pancingan cuma info `Bar +N px` + catatan aktif otomatis).
+  * **Navigasi pilihan:** klik slot, atau tombol panah / WASD saat tas terbuka (`BagUI.move_selection`); pilihan tidak bisa keluar dari item yang ada. `E` = pasang/lepas umpan slot terpilih. `Esc` menutup tas.
+* **HUD Koin:** pill rounded di kiri-atas berisi ikon `coin.png` 22×22 + angka koin (pulse saat koin berubah).
+* **Active Equipment / Held Slots (HUD) — Revisi 6 (otomatis):**
+  * HUD kanan-atas tetap **2 slot**: (1) **pancingan aktif**, (2) **umpan aktif**.
+  * **Pancingan otomatis:** tidak ada equip/unequip. `GameManager.active_rod()` memilih rod yang dimiliki dengan `bar_bonus` tertinggi (`rod_basic` → otomatis `rod_pro` begitu dibeli). Tanpa rod di tas = tidak bisa memancing.
+  * **Umpan opsional (boleh kosong):** satu `GameManager.active_bait` (default `""`). Pasang/lepas lewat Tas — tekan `E` pada slot umpan terpilih, klik baris umpan di ringkasan kiri, atau tombol `Pakai`/`Lepas` di detail. Tidak ada `is_equipped` di data tas.
+  * Selain umpan, **tidak ada** logika equip: ikan tidak bisa dipakai, pancingan tidak dipilih manual.
 
 ### B. Fishing Mechanics (Cast Wait + Minigame)
 Requires a Fishing Rod equipped in one of the 2 active slots and an unlocked map (`GameManager.is_map_unlocked(map_id)`). Mancing **hanya** bisa dimulai saat berdiri di dalam `FishingZone` (Area2D) dan menekan `F` (`interact`). Selama mancing aktif, gerakan Player terkunci, tas (`B`) diblok, dan `Esc` (`cancel_fishing`) membatalkan mancing. Setelah `F` ditekan, jalankan state machine berikut:
@@ -72,9 +80,11 @@ Requires a Fishing Rod equipped in one of the 2 active slots and an unlocked map
    * **Minigame Gameplay (Stardew Valley Style):**
 	 * A vertical UI bar containing a player-controlled green catch bar and an erratic fish icon.
 	 * Holding `minigame_reel` moves the green bar up; releasing lets gravity pull it down.
-	 * Keeping the fish icon inside the green bar fills a progress meter; losing overlap drains the meter.
+	 * **Revisi 5:** metrik bar kiri = **penanda waktu keseluruhan** (`_progress` mulai 100, turun tetap `100 / TIME_LIMIT` per detik, `TIME_LIMIT = 20` detik); habis = ikan kabur (kalah).
+	 * **Cara menang:** selama ikan berada di dalam bar hijau, `_hold_time` bertambah (di luar bar berkurang pelan 0,5×). Begitu `_hold_time >= HOLD_WIN_TIME` (**5,0 detik**) → minigame **langsung selesai menang** (`_end(true)`) tanpa menunggu bar penuh. Hint bawah menampilkan `X.X / 5.0 dtk`.
 	 * Fish movement speed/erraticism scales with Fish Rarity.
-	 * Filling the meter to `100%` catches the item and adds `+1` to its stack in the Bag.
+	 * **Revisi 6 (ikan kembali liar, turun diperlambat):** ikan lagi bergerak `60 + 180 × difficulty` px/s, ganti target tiap `rand(0.3–0.9) / (0.5 + difficulty)` detik, target bisa ke seluruh track (`8 .. TRACK_H-8`). Yang diubah cuma arah turun: kalau target di bawah posisi ikan (`_fish_target > _fish_y`), kecepatan dikali `FISH_DOWN_FACTOR = 0.5` supaya tidak langsung drop. Bar hijau tetap kalem: `REEL_ACCEL = 420`, `GRAVITY_ACCEL = 480`, `BAR_MAX_SPEED = 220` px/s.
+	 * Kalah kalau waktu keseluruhan habis (`_progress <= 0`). Menang menambahkan `+1` item ke stack di Bag (`add_item`, ikan maks 10/slot).
 
 ---
 
@@ -141,19 +151,29 @@ Each rarity tier contains 2 distinct fish species (50/50 split when a rarity tie
 
 ## 7. Shop & Equipment System
 
-### UI Toko (satu bangunan, gaya Stardew)
+### UI Toko (satu bangunan, gaya Hogwarts Legacy — Revisi 7)
 - Satu bangunan toko di map (`ShopBuilding` + `ShopZone` di depan pintu); prompt tetap teks polos `[F] Toko`.
-- Layout UI: portrait shopkeeper di kiri + kotak dialog di bawah portrait + tab **Beli** dan **Jual** di kanan.
-- Dialog acak per konteks diambil dari export `ShopZone` (`hello_lines`, `buy_lines`, `sell_lines`, `shopkeeper_name`).
-- Tab **Beli** menjual umpan & pancingan; tab **Jual** menjual ikan dari tas (harga > 0).
+- Panel **640×420** di tengah. Header: `TOKO BLATER`, hint `[Q] Beli · [R] Jual · [↑↓] pilih · [Enter] aksi · [F/Esc] tutup`, pill koin berikon `coin.png` (sinkron `coins_updated`).
+- **Kiri:** portrait shopkeeper (`Assets/Sprites/World/shopkeeper.png`) + nama + kotak dialog.
+- **Kanan:** 2 tab **`Beli [Q]` | `Jual [R]`** (gaya Hogwarts Legacy; shortcut `Q`/`R` lewat action `shop_tab_buy`/`shop_tab_sell`), di bawahnya **list scroll** (baris 34 px: ikon 24×24 + nama + harga; ikan jual `xN` + total) dan **panel detail** di kanan list.
+  - Hover baris = preview detail, klik baris = pilih (**bukan** aksi beli/jual). **Panah atas/bawah** (atau `W`/`S`) = pindah baris terpilih, clamp di ujung, list ikut scroll (`ShopUI._move_selection`). Pilihan dipertahankan setelah rebuild kalau item masih ada; kalau tidak ada → pilih baris pertama; list kosong → placeholder (`( belum ada ikan )` / `( sudah punya semua pancingan )`).
+  - Detail: ikon 48×48, nama (warna rarity untuk ikan), meta (umpan: `Umpan · Can -X% · rare +Y%`; pancingan: `Pancingan · Bar +N px`; ikan: `Rarity · jual N/ekor`), info `Punya: N · harga N` / `Di tas: N · total N koin`.
+  - **Stepper jumlah** `[-] [N] [+]` + tombol **`Maks`**, lalu `Total: N koin` dan satu tombol aksi **`Beli [Enter]`** / **`Jual [Enter]`** (shortcut `Enter` lewat action `shop_action`, diabaikan kalau tombol disabled).
+	- Beli: `maks = min(bag_room_for(id), coins / price)` (`GameManager.bag_room_for`); pancingan maks 1 dan baris hilang setelah dimiliki.
+	- Jual: `maks = item_count(id)` (ikan dikelompokkan per jenis, harga > 0).
+	- Qty reset ke 1 saat ganti item/tab/setelah transaksi; clamp ulang setelah rebuild; `maks == 0` → tombol aksi nonaktif + alasan (`Koin kurang` / `Tas penuh`).
+  - **Beli** berhasil: koin berkurang, stok masuk tas, notifikasi `Beli <nama> xN`, SFX `coin`. **Jual** berhasil: stok berkurang, koin bertambah, notifikasi `Jual <nama> xN +N koin`, SFX `coin`.
+  - Tab **Beli** menjual umpan & pancingan; tab **Jual** menjual ikan dari tas (harga > 0).
+- **Dialog keeper (Revisi 7):** default `"welcomeeee!!"` dari `ShopZone.hello_lines`. Beli berhasil → `"mantep, beli lagi ya ntar"` (`buy_lines`); jual berhasil → `"bagus nih tangkepannya"` (`sell_lines`). Pindah tab **tidak** mengubah dialog. Dialog transien balik ke default otomatis setelah **3,5 dtk** (`LINE_HOLD_TIME`) selama toko masih terbuka. Tutup toko langsung tanpa dialog perpisahan; buka lagi selalu mulai dari default. `random_line(kind)` tetap ada (bisa multi-line lewat Inspector).
+- **VO hook:** `SFX.play("vo_shop_hello"/"vo_shop_buy"/"vo_shop_sell", -4.0)` — diputar saat dialog berubah dari default (anti-spam); file belum ada = silent.
 - Buka peta **tidak** dilakukan di toko — unlock area berbayar lewat `UnlockBooth` (loket) masing-masing di map.
-- `F` menutup toko; `E` hanya untuk equip/unequip item di dalam Tas (`B`).
+- **`F` atau `Esc`** menutup toko; umpan dipasang/lepas di dalam Tas (`B` → `E` pada slot umpan terpilih, klik baris umpan, atau tombol `Pakai`/`Lepas`); pancingan otomatis aktif.
 
 ### A. Bait Shop (Consumables)
 
 > **Revisi 4 (2026-12-20):** harga umpan turun dari 20/50/70 → **5/12/20 koin** (karena 1 umpan = 1 lemparan). Efek umpan diubah dari bonus flat ke dua pengali bobot: **`trash_mult`** (mengali bobot `Can`) dan **`rare_mult`** (mengali bobot `Rare` & `Super Rare`). `Legendary` tidak dikali.
 
-Players can buy bait at the shop (interacted via `F`) and equip it via the Bag (`B` -> select -> `E`). Umpan **opsional**: tanpa umpan tetap bisa memancing, hanya peluang `Can` lebih besar. 1 unit umpan dikonsumsi tiap 1 lemparan yang mencapai `STRIKE_MINIGAME`.
+Players can buy bait at the shop (interacted via `F`) and activate it via the Bag (`B` -> tekan `E` pada slot umpan, klik baris umpan di ringkasan kiri, atau tombol `Pakai`/`Lepas`). Umpan **opsional**: tanpa umpan tetap bisa memancing, hanya peluang `Can` lebih besar. 1 unit umpan dikonsumsi tiap 1 lemparan yang mencapai `STRIKE_MINIGAME`.
 
 | Item ID | Bait Name | Buy Price | `trash_mult` (bobot Can) | `rare_mult` (Rare & Super Rare) | Tampilan toko |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -161,7 +181,7 @@ Players can buy bait at the shop (interacted via `F`) and equip it via the Bag (
 | `bait_seaweed` | **Seaweed** | `12 Coins` | `×0.20` | `×1.35` | `Can -80% \| rare +35%` |
 | `bait_worm` | **Worm** | `20 Coins` | `×0.08` | `×1.60` | `Can -92% \| rare +60%` |
 
-- Konsumsi: `-1` stack saat `STRIKE_MINIGAME` mulai (sama untuk menang/kalah/`Esc`). `Esc` saat `CAST_IDLE` tidak memotong umpan. Stack habis → auto unequip.
+- Konsumsi: `-1` stack saat `STRIKE_MINIGAME` mulai (sama untuk menang/kalah/`Esc`). `Esc` saat `CAST_IDLE` tidak memotong umpan. Stok umpan aktif habis (konsumsi terakhir atau dibuang) → `active_bait` otomatis `""`.
 - Semua umpan untung secara rata-rata di Map 1 (nilai harapan per lemparan tanpa umpan ~38 koin → Bobber ~54, Seaweed ~64, Worm ~74).
 
 ### B. Rod / Gear Upgrades
@@ -169,16 +189,16 @@ Players can buy bait at the shop (interacted via `F`) and equip it via the Bag (
 
 ### C. Start Kit, Koin & Toko (Revisi 4)
 
-- **Start kit pemain baru** (`GameManager.START_COINS`, `START_BAIT`, `START_BAIT_QTY`): **50 koin** + **10 Bobber** di tas; `rod_basic` otomatis ter-equip di slot 1.
-- Umpan awal **tidak** auto-equip — pemain belajar `B` (tas) → pilih umpan → `E` (equip ke slot 2).
-- **Belum ada sistem save/load.** Semua state (`coins`, `bag`, `equipped`, `unlocked_maps`) hanya ada di memori `GameManager`. Setiap kali game dijalankan ulang (F5 / stop lalu run), pemain kembali ke start kit ini. Pindah scene dalam satu sesi tidak me-reset.
+- **Start kit pemain baru** (`GameManager.START_COINS`, `START_BAIT`, `START_BAIT_QTY`): **50 koin** + **10 Bobber** di tas; `rod_basic` di tas → otomatis jadi rod aktif (pancingan tidak perlu equip).
+- Umpan awal **tidak** auto-aktif — pemain membuka tas (`B`) lalu tekan `E` pada slot Bobber (atau klik baris Bobber di ringkasan umpan / tombol `Pakai`). Boleh juga memancing tanpa umpan.
+- **Belum ada sistem save/load.** Semua state (`coins`, `bag`, `active_bait`, `unlocked_maps`) hanya ada di memori `GameManager`. Setiap kali game dijalankan ulang (F5 / stop lalu run), pemain kembali ke start kit ini. Pindah scene dalam satu sesi tidak me-reset.
 - Koin didapat dari tab **Jual** di toko (harga jual ikan di §6.B; `Can` = 0 koin) dan dipakai untuk umpan, `rod_pro` (1.000 koin), serta unlock area lewat loket (`map_2` 2.000, `map_3` 5.000).
 - `HUD.gd` sekarang mengisi label koin dari `GameManager.coins` saat `_ready()` supaya 50 koin awal langsung tampil.
 
 ---
 
 ## 8. Coding Guidelines for AI Agent
-1. **Inventory Data Structure:** Represent the bag as an array/dictionary of item stacks (e.g., `Array[Dictionary]` where each entry holds `{ "item_id": String, "quantity": int, "is_equipped": bool }`), enforcing a hard cap of `15` entries.
+1. **Inventory Data Structure:** Represent the bag as an array/dictionary of item stacks (e.g., `Array[Dictionary]` where each entry holds `{ "item_id": String, "quantity": int }`), enforcing a hard cap of `15` entries. Status aktif (umpan) disimpan terpisah di `GameManager.active_bait`, bukan di entry tas.
 2. **Data-Driven Design:** Store Fish definitions, Map drop tables, and Bait stats in Godot `Resource` files (`.tres`) or structured dictionaries inside `DataManager.gd`.
 3. **Signal-Based Architecture:** Decouple UI from gameplay logic using `SignalBus.gd` (e.g., `fish_caught`, `coins_updated`, `bag_updated`, `equipped_slots_updated`, `bait_consumed`).
 4. **TileMapLayer Standards:** Use Godot 4 `TileMapLayer` nodes (`GroundLayer`, `DecorLayer`) with `Y-Sort Enabled` for depth sorting and `Area2D` nodes for fishing zones, shop doors, and map unlock booths.
@@ -194,18 +214,18 @@ Semua aset visual/audio saat ini **placeholder** (kotak/label berwarna + shape b
 | 1 | ~~Player: kotak biru~~ **SUDAH ADA** — `AnimatedSprite2D` di `Scenes/Entities/Player.tscn`, animasi `walk_front/back/left/right` (4 frame) + `fishing_left/right` | `Assets/Sprites/Chara/` | Tambah/ganti frame: `Walk *.png` (jalan 4 arah) & `mancing left/right (1).png` (animasi mancing). Tambah frame baru = tambah di `SpriteFrames` di Editor, jangan ubah kode |
 | 2 | Bobber mancing + tanda `!` (digambar via `_draw()`) | `Scripts/Fishing/FishingMachine.gd` → `func _draw()` | Hapus isi `_draw()`, tambah `Sprite2D` anak node di `Player.tscn` (di bawah `FishingMachine`), toggle `visible` sesuai `state` |
 | 3 | Kolam/zona toko/loket: kotak transparan berwarna (biru/cokelat/ungu) | `Scripts/World/FishingZone.gd`, `ShopZone.gd`, `UnlockBooth.gd` → `func _draw()` | Hapus isi `_draw()`, ganti dengan sprite dekorasi. **Jangan hapus `collision_layer = 2` dan `add_to_group(...)`** — itu deteksi interaksi Player |
-| 4 | ~~Ikon item~~ **SUDAH ADA** — semua ikan + can pakai asli dari `Assets/Sprites/Fish/`, seaweed dari `Assets/Sprites/Tools/` | `Scripts/Autoload/DataManager.gd` → `const FISH` / `const BAITS`, key `icon` | Ganti path `icon` per item. File baru drop di `Assets/Sprites/Fish/` atau `Tools/` |
+| 4 | ~~Ikon item~~ **SUDAH ADA** — semua ikan + can (`Assets/Sprites/Fish/`), umpan (`bobber-red.png`, `seaweed.png`, `worm.png`), pancingan (`rod-wood.png`, `hook.png`), koin (`coin.png`) dari `Assets/Sprites/Tools/`. Semua 16×16, di-scale nearest di UI | `Scripts/Autoload/DataManager.gd` → `const FISH` / `BAITS` / `RODS`, key `icon`; `COIN_ICON` | Ganti path `icon` per item. File baru drop di `Assets/Sprites/Fish/` atau `Tools/` lalu jalankan `godot --headless --path . --import` |
 | 5 | ~~Ikan di minigame~~ **DESAIN**: species disembunyikan, pakai lingkaran placeholder abu-abu (by design, biar penasaran) | `Scripts/UI/MinigameUI.gd` → `_fish` (Panel + StyleBoxFlat radius 10) | Ubah warna/ukuran di `_ready()`. Species asli muncul di popup hasil (item 11) |
 | 11 | **Catch popup "you got:"** — tampil saat ikan didapat: gambar ikan + `nama | rarity`, auto masuk tas | `Scripts/UI/CatchPopup.gd` | Ubah layout (`SHOW_TIME` = lama tampil, posisi Panel, font). Ikon otomatis ikut `DataManager.item_icon()` |
 | 6 | Bar hijau minigame: ColorRect polos | `Scripts/UI/MinigameUI.gd` → `_ready()` (`_bar`) | Ganti `color`, atau pakai `StyleBoxFlat`/texture strip |
 | 7 | Warna rarity (kuning=Legendary, dst) | `Scripts/Autoload/DataManager.gd` → `const RARITY_COLOR` | Ubah `Color(...)` per rarity, atau ganti pemakaian warna dengan ikon rarity di file #4 |
 | 8 | Font bawaan Godot | `project.godot` → `gui/theme/custom_font` | Drop `.ttf` di `Assets/Fonts/`, set sebagai default font di Project Settings → GUI → Theme |
-| 9 | **Audio: belum ada file sama sekali** (silent) | taruh file di `Assets/Audio/` dengan nama persis: `splash.wav`, `reel.wav`, `ui.wav`, `coin.wav`, `bgm.ogg` | Otomatis ke-load oleh `Scripts/Autoload/SFX.gd` — tidak perlu ubah kode |
+| 9 | **Audio: belum ada file sama sekali** (silent) | taruh file di `Assets/Audio/` dengan nama persis: `splash.wav`, `reel.wav`, `ui.wav`, `coin.wav`, `bgm.ogg` (opsional VO toko: `vo_shop_hello.wav`, `vo_shop_buy.wav`, `vo_shop_sell.wav`) | Otomatis ke-load oleh `Scripts/Autoload/SFX.gd` — tidak perlu ubah kode; file VO belum ada = silent |
 | 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Uji cepat saja. **Main scene = `Scene/Map/map_main.tscn`** (sudah diset di `project.godot`) |
 
 ### Struktur yang sudah jadi (tidak perlu diubah)
 - **Autoload:** `SignalBus`, `DataManager`, `GameManager`, `SFX`, `GameUI` — terdaftar di `project.godot`.
-- **Input:** 8 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`) sudah dikonfigurasi di `project.godot` sesuai §2.
+- **Input:** 11 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`) sudah dikonfigurasi di `project.godot` sesuai §2. `equip_toggle` (`E`) dipakai untuk pasang/lepas umpan saat tas terbuka (Revisi 8); action toko `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`).
 - **Zona interaksi:** taruh `Area2D` + `CollisionShape2D` (Rectangle) di map, lalu attach script `FishingZone.gd` / `ShopZone.gd` / `UnlockBooth.gd`. Set `map_id` (`map_1`/`map_2`/`map_3`) di Inspector. Player otomatis deteksi lewat `collision_layer = 2`.
 - **Uji logika:** `godot --headless --path . res://tools/smoke.tscn` → harus cetak `SMOKE PASS`.
 - **Validasi map:** `godot --headless --path . res://tools/validate_map.tscn` → harus cetak `MAP VALID`.
@@ -318,3 +338,70 @@ Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor re
 - **Tes & dokumentasi**:
   - `tools/smoke.gd`: cek start kit (50 koin, 10 Bobber, rod ter-equip, umpan tidak auto-equip), harga umpan 5/12/20, distribusi 20.000 roll Map 1 tanpa umpan (Can 34-44%, Common 31-41%), efek Worm (Can 2-7%, Rare+SR >= 18%, Legendary <= 3 dari 5.000 roll).
   - `game_guide.md` §6.A (tabel bobot + tabel peluang Map 1), §7.A (harga & efek umpan), §7.C (start kit, koin, toko, belum ada save), changelog diberi nomor revisi; `README.md` diperbarui.
+
+### Revisi 5 — 2026-12-20 (terakhir 10:37) — UI tas gaya Stardew, tampilan koin, kapasitas stack, ringkasan kekayaan/umpan & minigame lebih kalem (belum di-commit)
+- **Tas (`Scripts/UI/BagUI.gd`, tulis ulang)**:
+  - Panel **640×404** terbagi 2: **kiri** kartu profil 168×350 — portrait `Walk front (1).png`, nama "Pemancing", ikon koin diperbesar (34×34) + total koin, `Kekayaan: N` (koin + nilai jual semua ikan di tas, `GameManager.wealth()`), ringkasan umpan yang dimiliki (tiap jenis = 1 baris ikon + `Nama xN`, border emas + `(E)` kalau terpasang, **klik baris = pasang/lepas**), `Slot: N / 15`. Tanpa judul bagian; pancingan tidak ditampilkan di profil; **kanan** grid 5×3 = 15 slot **72×72** (ikon 44×44 nearest, border warna rarity, badge `xN`, badge `E` emas kalau terpasang) + strip detail item terpilih (nama, rarity/harga jual atau efek umpan, hint `E: pasang/lepas`) + tombol **`Buang 1`** (Can bisa dibuang).
+  - Navigasi **tombol panah / WASD** saat tas terbuka (`BagUI.move_selection`, `GameUI._unhandled_input`) untuk pindah item terpilih; `B` buka/tutup, `E` pasang/lepas, `Esc` tutup.
+- **HUD koin (`Scripts/UI/HUD.gd`)**: label polos `Koin: 50` diganti pill rounded (ikon `coin.png` 22×22 + angka, border emas) dengan animasi pulse saat koin berubah. `coins_label.text` sekarang hanya angkanya (`"50"`). Slot equip memakai `GameManager.item_count()` (total semua stack).
+- **Kapasitas stack (`Scripts/Autoload/GameManager.gd`)**: **ikan maks 10 per slot** (`MAX_FISH_STACK = 10`), **umpan maks 99 per slot** (`MAX_STACK = 99`), pancingan 1 unit per slot. `add_item` mengisi stack yang belum penuh dulu lalu slot baru; `remove_item` memotong lintas stack; helper baru `stack_limit()`, `item_count()`; `bag_full_for()` memperhitungkan stack yang masih punya ruang. `ShopUI` tab Jual mengelompokkan per `item_id` (pakai `item_count`). **Jumlah slot tetap 15** (5×3).
+- **Ikon (`Scripts/Autoload/DataManager.gd`)**: `bait_bobber` → `bobber-red.png`, `bait_worm` → `worm.png`, `rod_basic` → `rod-wood.png`, `rod_pro` → `hook.png`; `item_icon()` mendukung `RODS`; helper baru `coin_icon()`. `.import` untuk semua PNG di `Tools/` digenerate via `godot --headless --path . --import`.
+- **Minigame (`Scripts/UI/MinigameUI.gd`)**:
+  - Menang instan: `_hold_time` bertambah selama ikan di dalam bar hijau; di luar bar berkurang pelan (`HOLD_DECAY_RATE = 0.5`). Begitu `_hold_time >= HOLD_WIN_TIME` (**5.0 detik**) → `_end(true)`.
+  - Bar progres kiri sekarang **penanda waktu keseluruhan**: `_progress` mulai 100 dan turun tetap `100 / TIME_LIMIT` per detik (`TIME_LIMIT = 20.0`); habis → `_end(false)` (ikan kabur).
+  - Hint bawah 2 baris: `Tahan F / Spasi / Klik` + `X.X / 5.0 dtk`; panel jadi 150×396.
+  - **Fisika dilunakkan:** `REEL_ACCEL = 420`, `GRAVITY_ACCEL = 480`, `BAR_MAX_SPEED = 220` px/s (dulu 420); ikan `40 + 110 × difficulty` px/s (dulu `60 + 180 × difficulty`), ganti target tiap `rand(0.5–1.1)/(0.5 + 0.5 × difficulty)` dtk, jarak target maks `70 + 60 × difficulty` px dari posisi ikan (tidak lompat ke ujung track).
+- **Tes (`tools/smoke.gd`)**: start kit tetap; tes baru: stack 100 Worm → 2 slot (99+1), stack 12 ikan → 2 slot (10+2), `item_count`, `remove_item` habiskan semua stack, rod 1/slot; ikon koin & semua item ada; tas 15 slot, grid 5 kolom, panel di dalam layar; label koin HUD sinkron; klik slot Can → detail terisi → `Buang 1` menghapus Can; panah kanan/bawah pindah pilihan; `Esc` menutup tas; klik baris Bobber di ringkasan umpan = pasang/lepas, label `Kekayaan` sesuai `GameManager.wealth()`; baris umpan Bobber tampil; kecepatan bar hijau ≤ `BAR_MAX_SPEED` dan gerak ikan ≤ batas per 0,1 dtk; minigame: tahan 5 dtk di bar hijau langsung menang, 2,5 dtk belum menang & bar waktu turun, waktu habis saat di luar bar = kalah.
+- **Dokumentasi**: `game_guide.md` §2 (panah saat tas terbuka), §4.A (layout tas, stack 10/99, Buang, HUD koin), §4.B (aturan minigame baru), §9 baris #4 (ikon), changelog revisi 5; `README.md` (kontrol, fitur, stack).
+
+### Revisi 6 — 2026-12-20 (11:00) — Pancingan otomatis, umpan aktif tunggal, koin profil lebih besar & ikan minigame liar lagi (belum di-commit)
+- **Equip otomatis (`Scripts/Autoload/GameManager.gd`)**:
+  - `equipped` array, `is_equipped`, `equip_item`, `unequip_item`, `toggle_equip`, `_sync_equipped_flags` **dihapus**; entry tas sekarang cukup `{ "item_id", "quantity" }`.
+  - **Pancingan otomatis:** `active_rod()` = rod yang dimiliki dengan `bar_bonus` tertinggi (`rod_basic` → `rod_pro` otomatis begitu dimiliki). `has_rod_equipped()` / `rod_bar_bonus()` sekarang memakai `active_rod()`.
+  - **Umpan aktif tunggal:** `active_bait: String = ""` (boleh kosong), `equipped_bait()` mengembalikan `active_bait`, helper baru `is_bait_active(id)`, `toggle_bait(id)` (hanya `DataManager.BAITS` yang punya stok). `remove_item()` mengosongkan `active_bait` otomatis kalau stok umpan aktif habis.
+  - `_ready()` tidak lagi meng-equip rod_basic manual; umpan awal tetap belum aktif.
+- **Tas (`Scripts/UI/BagUI.gd`)**:
+  - Ikon koin profil **34×34 → 48×48** (angka koin font 26 → 28); `Kekayaan`, divider, daftar umpan & `Slot: N / 15` digeser menyesuaikan.
+  - Baris ringkasan umpan: penanda `(aktif)` + border emas, klik = `toggle_bait`. **Badge `E` di grid dihapus**, diganti titik emas `•` hanya di slot umpan aktif.
+  - Detail item: **hanya umpan** yang punya tombol **`Pakai` / `Lepas`** (`_bait_btn` → `_on_bait_action`); ikan & pancingan tanpa logika equip (pancingan cuma info `Bar +N px` + "aktif otomatis"). `equip_selected()` dihapus, teks hint header jadi `Klik umpan = pakai/lepas`.
+- **HUD / input / mancing**:
+  - `HUD._refresh_equip()`: slot 1 = `GameManager.active_rod()` (`Nama` + `x1`), slot 2 = `active_bait` (`Nama` + `xN` atau `[ kosong ]`).
+  - `GameUI._unhandled_input`: cabang `equip_toggle` dihapus (panah/WASD, `B`, `Esc` tetap). Action `equip_toggle` di `project.godot` dibiarkan tidak terpakai.
+  - `FishingMachine.gd`: pesan tanpa rod jadi "Butuh pancingan — beli pancingan dulu di toko".
+- **Minigame (`Scripts/UI/MinigameUI.gd`)**:
+  - Ikan kembali liar seperti versi awal: `60 + 180 × difficulty` px/s, ganti target `rand(0.3–0.9) / (0.5 + difficulty)` dtk, target ke seluruh track (`8 .. TRACK_H-8`); konstanta `FISH_STEP_*` dihapus.
+  - Baru `FISH_DOWN_FACTOR = 0.5`: kalau target di bawah posisi ikan, kecepatan turun dikali 0,5 supaya tidak langsung drop. Naik tetap kecepatan penuh.
+  - Bar hijau tetap kalem (`REEL_ACCEL 420`, `GRAVITY_ACCEL 480`, `BAR_MAX_SPEED 220`), hold-win 5 dtk + bar waktu 20 dtk tetap.
+- **Tes (`tools/smoke.gd`)**: tes equip lama diganti — `has_rod_equipped()` false tanpa rod, `toggle_bait` pasang/lepas, id non-umpan ditolak, konsumsi umpan sampai habis mengosongkan `active_bait`, `remove_item` habis juga mengosongkan, `active_rod()`/`rod_bar_bonus()` otomatis naik ke `rod_pro` lalu balik ke `rod_basic` saat rod_pro dibuang; UI: tombol `Pakai`/`Lepas` hanya muncul untuk umpan (teks berubah Pakai→Lepas→Pakai), pancingan/ikan tidak punya tombol itu; minigame: kecepatan turun = 0,5× kecepatan penuh, naik = penuh, interval target `0.3–0.9/(0.5+difficulty)` & target di dalam track.
+- **Dokumentasi**: `game_guide.md` §2 (`equip_toggle` tidak dipakai), §4.A (layout Revisi 6, HUD 2 slot otomatis + umpan opsional), §4.B (fisika ikan), §7.A/§7.C (umpan aktivasi lewat tas, state `active_bait`), §8 #1 (struktur data tanpa `is_equipped`), §9; `README.md` (kontrol & fitur).
+
+### Revisi 7 — 2026-12-20 (11:44) — Toko 2 tab (Beli/Jual) dengan list + panel detail, stepper jumlah, dialog reaktif + hook VO (belum di-commit)
+- **Toko ditulis ulang (`Scripts/UI/ShopUI.gd`)**:
+  - Panel 640×420: header `TOKO BLATER` + hint + pill koin `coin.png`; kiri portrait `shopkeeper.png` + nama + kotak dialog; kanan 2 tab **Beli | Jual** gaya Hogwarts Legacy + list scroll (baris 34 px: ikon 24 + nama + harga / `xN` + total) + panel detail (ikon 48, nama berwarna rarity, meta efek/rarity, `Punya/Total`).
+  - **Stepper jumlah** `[-] [N] [+]` + `Maks` + `Total: N koin` + satu tombol aksi `Beli`/`Jual`. Beli: `maks = min(bag_room_for(id), coins/price)`, pancingan maks 1 dan hilang dari daftar setelah dimiliki. Jual: `maks = item_count(id)`; ikan dikelompokkan per jenis. Qty reset ke 1 saat ganti item/tab/transaksi; `maks == 0` → tombol disabled + alasan (`Koin kurang` / `Tas penuh`).
+  - Hover baris = preview detail, klik = pilih; pilihan dipertahankan setelah rebuild; list kosong → placeholder (`( belum ada ikan )` / `( sudah punya semua pancingan )`). Tombol baris pakai `ButtonGroup` sendiri (`_row_group`) supaya tidak meng-unpress tab.
+  - `_buy(id, qty)` / `_sell(id, qty)`; hapus `_row()` lama; tambah `_select`, `_refresh_detail`, `_max_qty`, `_on_minus/_on_plus/_on_max_qty/_on_action`.
+- **Dialog keeper + VO hook**:
+  - `ShopZone.gd`: default jadi satu baris — `hello_lines = ["welcomeeee!!"]`, `buy_lines = ["mantep, beli lagi ya ntar"]`, `sell_lines = ["bagus nih tangkepannya"]`; `random_line(kind)` tetap ada.
+  - `ShopUI`: default saat `open()`; beli/jual berhasil → line transien; pindah tab **tidak** mengubah dialog; `_revert_timer` (`LINE_HOLD_TIME = 3.5` dtk) di `_process` → balik default; tutup toko langsung tanpa dialog perpisahan; `open()` selalu reset ke default.
+  - `SFX.gd`: key baru `vo_shop_hello`, `vo_shop_buy`, `vo_shop_sell` (`Assets/Audio/vo_shop_*.wav`, silent kalau file belum ada); diputar hanya saat dialog berubah dari default (anti-spam, volume -4 dB).
+- **Lain-lain**:
+  - `GameManager.bag_room_for(item_id)` = sisa ruang stack + slot kosong × `stack_limit`.
+  - `GameUI._unhandled_input`: `Esc` (`cancel_fishing`) menutup toko selain menutup tas; `F` tetap menutup toko lewat `Player.gd`.
+  - `Player.gd`: prompt tanpa rod diperbaiki `"Butuh pancingan — beli di toko"` (sisa `B -> E` dihapus).
+- **Tes (`tools/smoke.gd`)**: baris beli memuat 3 umpan + rod_pro (rod_basic dimiliki tidak dijual); detail/stepper (`+`, `-`, `Maks`, clamp, reset qty); beli 5 Bobber (koin 50→25, stok +5, dialog beli, timer aktif); pindah tab tidak ubah dialog; tab Jual kosong = placeholder; jual 1 & jual semua fish_waderes (koin 25→35→65, dialog jual); `_process(3.6)` → dialog balik `"welcomeeee!!"`; rod_pro saat koin kurang → tombol disabled + `Koin kurang`; setelah koin cukup → beli rod_pro masuk tas, otomatis rod aktif, baris hilang; `Esc` menutup toko; buka lagi = default; `F` menutup toko; `bag_room_for` umpan = 14×99.
+- **Dokumentasi**: `game_guide.md` §2 (`Esc` juga menutup toko), §7 (UI Toko ditulis ulang: 2 tab, list+detail, stepper, dialog + VO), §9 audio (file VO opsional), changelog Revisi 7; `README.md` (kontrol, fitur toko, status).
+
+### Revisi 8 — 2026-12-20 (11:59) — Shortcut `[E]` umpan di tas, seluruh shortcut pakai `[...]`, navigasi keyboard toko (`[Q]`/`[R]`/`[↑↓]`/`[Enter]`), profil tas dirapikan (belum di-commit)
+- **Tas (`Scripts/UI/BagUI.gd`, `Scripts/UI/GameUI.gd`)**:
+  - `E` (`equip_toggle`) aktif lagi **khusus umpan**: saat tas terbuka, `GameUI._unhandled_input` → `BagUI.toggle_selected_bait()` (pasang/lepas umpan di slot terpilih; ikan & pancingan diabaikan). Klik baris umpan & tombol `Pakai`/`Lepas` tetap ada (`_on_bait_action` memanggil helper yang sama).
+  - Badge slot umpan aktif di grid: kembali huruf emas **`E`** (sebelumnya `•`). Hint header: `[B/Esc] tutup | [E] pakai umpan | [Panah] pilih`; detail umpan menampilkan `[E] pasang / lepas`.
+  - **Label `Kekayaan` dihapus** dari kartu profil; `GameManager.wealth()` dihapus (tidak dipakai lagi). Daftar umpan langsung di bawah koin (mulai y=194).
+  - **Koin profil:** ikon `coin.png` 48×48 di **x=14 (rata kiri dengan kotak baris umpan)**, angka koin **font 20** (dari 28) di x=70, rata vertikal tengah dengan ikon.
+- **Toko (`Scripts/UI/ShopUI.gd`, `project.godot`)**:
+  - Action baru di `project.godot`: `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`/`KP Enter`).
+  - `ShopUI._unhandled_input`: `Q` → tab Beli, `R` → tab Jual, panah atas/bawah (`move_up`/`move_down`, juga `W`/`S`) → `_move_selection(dir)` (clamp di ujung, qty reset 1, list ikut scroll `ensure_control_visible`), `Enter` → `_on_action()` kalau tombol aksi tidak disabled.
+  - Klik baris list tetap **hanya memilih** — aksi beli/jual hanya lewat tombol `Beli [Enter]`/`Jual [Enter]` atau `Enter`.
+  - Teks UI pakai bracket: tab `Beli [Q]` / `Jual [R]`, tombol aksi `Beli [Enter]` / `Jual [Enter]`, hint header `[Q] Beli · [R] Jual · [↑↓] pilih · [Enter] aksi · [F/Esc] tutup`, detail hint `Klik baris / [↑↓] ganti item`.
+- **Tes (`tools/smoke.gd`)**: cek profil tanpa `_wealth_label`, font koin 20, ikon koin & baris umpan sama-sama x=14; `E` di tas memasang/menlepas umpan slot terpilih, badge `E` emas muncul/hilang, `E` pada ikan/pancingan diabaikan; toko: `Q`→Beli / `R`→Jual, panah bawah/atas pindah item + clamp ujung, `Enter` membeli 5 Bobber, `Enter` saat `Koin kurang` tidak berefek.
+- **Dokumentasi**: `game_guide.md` §2 (`equip_toggle` aktif lagi, action toko baru), §4.A (layout profil Revisi 8, badge `E`), §7 (shortcut toko + klik baris = pilih), §7.A/§7.C (teks aktivasi umpan via `E`), §9 (11 action input), changelog Revisi 8; `README.md` (kontrol `[E]`/`[Q]`/`[R]`/`[↑↓]`/`[Enter]`, fitur tas & toko).

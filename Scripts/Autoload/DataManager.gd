@@ -35,16 +35,18 @@ const WEIGHTS := {
 ## Umpan: 1 unit = 1 lemparan (dikonsumsi saat STRIKE_MINIGAME mulai).
 ## trash_mult = pengali bobot Can, rare_mult = pengali bobot Rare & Super Rare.
 const BAITS := {
-	"bait_bobber": {"name": "Bobber", "price": 5, "trash_mult": 0.40, "rare_mult": 1.15},
+	"bait_bobber": {"name": "Bobber", "price": 5, "trash_mult": 0.40, "rare_mult": 1.15, "icon": "res://Assets/Sprites/Tools/bobber-red.png"},
 	"bait_seaweed": {"name": "Seaweed", "price": 12, "trash_mult": 0.20, "rare_mult": 1.35, "icon": "res://Assets/Sprites/Tools/seaweed.png"},
-	"bait_worm": {"name": "Worm", "price": 20, "trash_mult": 0.08, "rare_mult": 1.60},
+	"bait_worm": {"name": "Worm", "price": 20, "trash_mult": 0.08, "rare_mult": 1.60, "icon": "res://Assets/Sprites/Tools/worm.png"},
 }
 
 ## rod_basic gratis; rod_pro placeholder — ganti harga/nama sesuai kebutuhan.
 const RODS := {
-	"rod_basic": {"name": "Pancingan Dasar", "price": 0, "bar_bonus": 0.0},
-	"rod_pro": {"name": "Pancingan Pro", "price": 1000, "bar_bonus": 20.0},
+	"rod_basic": {"name": "Pancingan Dasar", "price": 0, "bar_bonus": 0.0, "icon": "res://Assets/Sprites/Tools/rod-wood.png"},
+	"rod_pro": {"name": "Pancingan Pro", "price": 1000, "bar_bonus": 20.0, "icon": "res://Assets/Sprites/Tools/hook.png"},
 }
+
+const COIN_ICON := "res://Assets/Sprites/Tools/coin.png"
 
 const MAPS := {
 	"map_1": {"name": "Blater River", "unlock_cost": 0},
@@ -65,13 +67,20 @@ const RARITY_COLOR := {
 func rarity_color(rarity: String) -> Color:
 	return RARITY_COLOR.get(rarity, Color.WHITE)
 
-## Ikon ikan sesuai item_id (null kalau tidak ada — mis. trash_can).
+func _icon_tex(path: String) -> Texture2D:
+	if path != "" and ResourceLoader.exists(path):
+		return load(path)
+	return null
+
+## Ikon ikan sesuai item_id (null kalau tidak ada).
 func fish_icon(id: String) -> Texture2D:
 	if FISH.has(id):
-		var path := str(FISH[id]["icon"])
-		if path != "" and ResourceLoader.exists(path):
-			return load(path)
+		return _icon_tex(str(FISH[id]["icon"]))
 	return null
+
+## Ikon koin (HUD & panel profil tas).
+func coin_icon() -> Texture2D:
+	return _icon_tex(COIN_ICON)
 
 ## Ikon item apa pun (ikan, umpan, pancingan) — dipakai CatchPopup & BagUI.
 func item_icon(id: String) -> Texture2D:
@@ -79,9 +88,9 @@ func item_icon(id: String) -> Texture2D:
 	if icon != null:
 		return icon
 	if BAITS.has(id) and BAITS[id].has("icon"):
-		var path := str(BAITS[id]["icon"])
-		if path != "" and ResourceLoader.exists(path):
-			return load(path)
+		return _icon_tex(str(BAITS[id]["icon"]))
+	if RODS.has(id) and RODS[id].has("icon"):
+		return _icon_tex(str(RODS[id]["icon"]))
 	return null
 
 func display_name(id: String) -> String:

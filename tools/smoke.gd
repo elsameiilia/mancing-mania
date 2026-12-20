@@ -22,7 +22,7 @@ func _ready() -> void:
 
 	# tas: stacking + cap 15
 	GameManager.bag.clear()
-	GameManager.equipped = ["", ""]
+	GameManager.active_bait = ""
 	for i in 20:
 		GameManager.add_item("fish_waderes" if i == 0 else "fish_%d" % i)
 	if GameManager.bag.size() != 15:
@@ -33,22 +33,71 @@ func _ready() -> void:
 	if GameManager.bag.size() != 1 or int(GameManager.bag[0]["quantity"]) != 8:
 		fails.append("stacking rusak")
 
-	# equip: rod + bait di 2 slot, konsumsi umpan auto-unequip
-	GameManager.add_item("rod_basic", 1)
-	if not GameManager.equip_item("rod_basic"):
-		fails.append("equip rod gagal")
+	# kapasitas tumpukan: ikan/umpan maks 99 per slot (lewat 99 -> slot baru), pancingan 1 per slot
+	GameManager.bag.clear()
+	GameManager.add_item("bait_worm", 100)
+	if GameManager.bag.size() != 2 or int(GameManager.bag[0]["quantity"]) != 99 or int(GameManager.bag[1]["quantity"]) != 1:
+		fails.append("stack 99 salah: size %d" % GameManager.bag.size())
+	if GameManager.item_count("bait_worm") != 100:
+		fails.append("item_count harus 100, dapat %d" % GameManager.item_count("bait_worm"))
+	GameManager.remove_item("bait_worm", 100)
+	if GameManager.bag_find("bait_worm") >= 0:
+		fails.append("remove_item harus menghabiskan semua stack")
+	# ikan: maks 10 per slot (11 -> 2 slot 10 + 1)
+	GameManager.bag.clear()
+	GameManager.add_item("fish_waderes", 12)
+	if GameManager.bag.size() != 2 or int(GameManager.bag[0]["quantity"]) != 10 or int(GameManager.bag[1]["quantity"]) != 2:
+		fails.append("stack ikan maks 10 salah: size %d" % GameManager.bag.size())
+	if GameManager.item_count("fish_waderes") != 12:
+		fails.append("item_count ikan harus 12")
+	GameManager.bag.clear()
+	if not GameManager.add_item("rod_basic", 1) or not GameManager.add_item("rod_basic", 1):
+		fails.append("tambah 2 rod_basic harus muat di 2 slot")
+	if GameManager.bag.size() != 2:
+		fails.append("pancingan harus 1 unit per slot, dapat %d slot" % GameManager.bag.size())
+	GameManager.bag.clear()
+	GameManager.active_bait = ""
+
+	# pancingan otomatis (rod terbaik) + umpan aktif tunggal (boleh kosong)
 	GameManager.add_item("bait_worm", 2)
-	if not GameManager.equip_item("bait_worm"):
-		fails.append("equip bait gagal")
-	if not GameManager.has_rod_equipped() or GameManager.equipped_bait() != "bait_worm":
-		fails.append("cek rod/bait gagal")
+	if GameManager.has_rod_equipped():
+		fails.append("tanpa pancingan has_rod_equipped harus false")
+	if not GameManager.toggle_bait("bait_worm") or GameManager.equipped_bait() != "bait_worm":
+		fails.append("toggle_bait harus mengaktifkan umpan")
+	if GameManager.toggle_bait("bait_worm") or GameManager.equipped_bait() != "":
+		fails.append("toggle_bait kedua harus melepas umpan")
+	if GameManager.toggle_bait("fish_waderes"):
+		fails.append("bukan umpan tidak boleh dijadikan umpan aktif")
+	GameManager.toggle_bait("bait_worm")
 	GameManager.consume_equipped_bait()
 	var wi := GameManager.bag_find("bait_worm")
 	if wi < 0 or int(GameManager.bag[wi]["quantity"]) != 1:
 		fails.append("konsumsi umpan salah")
 	GameManager.consume_equipped_bait()
 	if GameManager.equipped_bait() != "":
-		fails.append("umpan habis harus auto-unequip")
+		fails.append("umpan habis harus otomatis kosong")
+	# remove_item habis juga mengosongkan umpan aktif
+	GameManager.add_item("bait_worm", 1)
+	GameManager.toggle_bait("bait_worm")
+	GameManager.remove_item("bait_worm", 1)
+	if GameManager.equipped_bait() != "":
+		fails.append("remove_item habis harus mengosongkan umpan aktif")
+	# rod terbaik yang dimiliki otomatis aktif
+	GameManager.add_item("rod_basic", 1)
+	if GameManager.active_rod() != "rod_basic" or not GameManager.has_rod_equipped():
+		fails.append("rod_basic harus otomatis aktif")
+	var basic_bonus := GameManager.rod_bar_bonus()
+	GameManager.add_item("rod_pro", 1)
+	if GameManager.active_rod() != "rod_pro":
+		fails.append("rod_pro harus jadi rod aktif otomatis")
+	if GameManager.rod_bar_bonus() <= basic_bonus:
+		fails.append("bonus rod_pro harus lebih besar dari rod_basic")
+	GameManager.remove_item("rod_pro", 1)
+	if GameManager.active_rod() != "rod_basic":
+		fails.append("rod_pro hilang harus kembali ke rod_basic")
+	GameManager.bag.clear()
+	GameManager.active_bait = ""
+	GameManager.add_item("rod_basic", 1)
 
 	# roll ikan: satu pool (Can + 5 tier). Map 1 tanpa umpan: Can 55/140.001 = 39.3%
 	var rolls := 20000
@@ -131,11 +180,11 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 	m.cancel_fishing()
 	if m.state != m.State.IDLE or GameManager.fishing_active:
 		fails.append("cancel_fishing harus reset ke IDLE")
-	# equip umpan utk cek aturan konsumsi
+	# aktifkan umpan utk cek aturan konsumsi
 	GameManager.add_item("bait_worm", 3)
-	GameManager.equip_item("bait_worm")
+	GameManager.toggle_bait("bait_worm")
 	if GameManager.equipped_bait() != "bait_worm":
-		fails.append("gagal equip bait utk tes")
+		fails.append("gagal mengaktifkan umpan utk tes")
 	# batal saat CAST_IDLE: umpan tetap
 	m.start_fishing("map_1")
 	m.cancel_fishing()
@@ -165,18 +214,15 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 		m.cancel_fishing()
 	if m.state != m.State.IDLE:
 		fails.append("start_fishing gagal harus tetap IDLE")
-	# tanpa rod tidak bisa mancing
-	GameManager.unequip_item("rod_basic")
+	# tanpa rod tidak bisa mancing (rod otomatis: tidak punya rod = tidak bisa)
+	GameManager.remove_item("rod_basic", 1)
 	if m.start_fishing("map_1"):
 		fails.append("start_fishing tanpa rod harus gagal")
-	GameManager.equip_item("rod_basic")
+	GameManager.add_item("rod_basic", 1)
 	m.free()
 
 func _bait_qty(id: String) -> int:
-	var idx := GameManager.bag_find(id)
-	if idx < 0:
-		return 0
-	return int(GameManager.bag[idx]["quantity"])
+	return GameManager.item_count(id)
 
 func _run_interactive() -> void:
 	var fails := _fails
@@ -204,15 +250,136 @@ func _run_interactive() -> void:
 		if c is Control and (c as Control).size != vp_size:
 			fails.append("%s harus seluas viewport (%s vs %s)" % [nm, str((c as Control).size), str(vp_size)])
 
-	# pastikan rod+bait siap
+	# ikon: koin + umpan + pancingan semua ada
+	if DataManager.coin_icon() == null:
+		fails.append("ikon koin (coin.png) tidak ketemu")
+	for iid in ["rod_basic", "rod_pro", "bait_bobber", "bait_seaweed", "bait_worm", "trash_can"]:
+		if DataManager.item_icon(iid) == null:
+			fails.append("ikon item hilang: " + iid)
+
+	# UI tas: grid 5x3 = 15 slot, panel di dalam layar, koin HUD sinkron, tombol Buang
+	if gui.hud.coins_label.text != str(GameManager.coins):
+		fails.append("label koin HUD harus '%s', dapat '%s'" % [str(GameManager.coins), gui.hud.coins_label.text])
+	GameManager.add_item("bait_bobber", 5)
+	gui.bag.open()
+	if gui.bag._slots.size() != 15:
+		fails.append("tas harus punya 15 slot, dapat %d" % gui.bag._slots.size())
+	if gui.bag._grid.columns != 5:
+		fails.append("grid tas harus 5 kolom, dapat %d" % gui.bag._grid.columns)
+	if gui.bag._panel.size != Vector2(gui.bag.PANEL_W, gui.bag.PANEL_H):
+		fails.append("panel tas size salah: %s" % str(gui.bag._panel.size))
+	var bag_rect: Rect2 = gui.bag._panel.get_global_rect()
+	var view_rect0 := Rect2(Vector2.ZERO, vp_size)
+	if not view_rect0.encloses(bag_rect):
+		fails.append("panel tas keluar layar: %s (layar %s)" % [str(bag_rect), str(view_rect0)])
+	GameManager.add_item("trash_can", 1)
+	gui.bag._refresh()
+	var can_idx := GameManager.bag_find("trash_can")
+	if can_idx >= 0:
+		gui.bag._on_slot_pressed(can_idx)
+		if gui.bag._selected != can_idx or gui.bag._detail_name.text != "Can":
+			fails.append("klik slot Can harus mengisi detail item")
+		if not gui.bag._discard_btn.visible:
+			fails.append("tombol Buang harus muncul saat item terpilih")
+		gui.bag._on_discard()
+		if GameManager.bag_find("trash_can") >= 0:
+			fails.append("Buang 1 harus menghapus Can dari tas")
+	else:
+		fails.append("gagal menambah Can untuk tes buang")
+	# profil: tanpa label Kekayaan, koin font 20, ikon koin & baris umpan rata kiri
+	if gui.bag.get("_wealth_label") != null:
+		fails.append("label Kekayaan harus dihapus dari profil tas")
+	if gui.bag._profile_coins.get_theme_font_size("font_size") != 20:
+		fails.append("font angka koin profil harus 20, dapat %d" % gui.bag._profile_coins.get_theme_font_size("font_size"))
+	if gui.bag._coin_icon.position.x != 14.0:
+		fails.append("ikon koin profil harus mulai di x=14, dapat %.1f" % gui.bag._coin_icon.position.x)
+	var first_bait_row: Button = gui.bag._bait_rows[0]
+	if first_bait_row.position.x != gui.bag._coin_icon.position.x:
+		fails.append("baris umpan harus rata kiri dengan ikon koin (%.1f vs %.1f)" % [first_bait_row.position.x, gui.bag._coin_icon.position.x])
+	# baris ringkasan umpan: klik = pasang/lepas
+	var bobber_row: int = gui.bag._bait_ids.find("bait_bobber")
+	if bobber_row < 0 or not gui.bag._bait_rows[bobber_row].visible:
+		fails.append("baris umpan Bobber yang dimiliki harus tampil di ringkasan")
+	if GameManager.is_bait_active("bait_worm"):
+		gui.bag._on_bait_row("bait_worm")
+	if GameManager.equipped_bait() != "":
+		fails.append("lepas umpan lewat baris ringkasan gagal")
+	gui.bag._on_bait_row("bait_bobber")
+	if GameManager.equipped_bait() != "bait_bobber":
+		fails.append("klik baris Bobber harus memasang Bobber")
+	gui.bag._on_bait_row("bait_bobber")
+	if GameManager.equipped_bait() != "":
+		fails.append("klik ulang baris Bobber harus melepas")
+	# tombol Pakai/Lepas di detail: hanya untuk umpan
+	var bobber_idx := GameManager.bag_find("bait_bobber")
+	if bobber_idx >= 0:
+		gui.bag._on_slot_pressed(bobber_idx)
+		if not gui.bag._bait_btn.visible:
+			fails.append("tombol Pakai/Lepas harus muncul untuk umpan")
+		if gui.bag._bait_btn.text != "Pakai":
+			fails.append("tombol umpan harus 'Pakai' saat belum aktif, dapat '%s'" % gui.bag._bait_btn.text)
+		gui.bag._on_bait_action()
+		if GameManager.equipped_bait() != "bait_bobber" or gui.bag._bait_btn.text != "Lepas":
+			fails.append("tombol Pakai harus mengaktifkan umpan & berubah jadi Lepas")
+		gui.bag._on_bait_action()
+		if GameManager.equipped_bait() != "":
+			fails.append("tombol Lepas harus melepas umpan")
+	else:
+		fails.append("gagal menemukan Bobber untuk tes tombol Pakai")
+	# E di tas: pasang/lepas umpan slot terpilih; badge E emas di grid
+	if bobber_idx >= 0:
+		gui.bag._on_slot_pressed(bobber_idx)
+		gui._unhandled_input(_press("equip_toggle"))
+		if GameManager.equipped_bait() != "bait_bobber":
+			fails.append("E di tas harus memasang umpan slot terpilih")
+		if gui.bag._bait_btn.text != "Lepas":
+			fails.append("tombol detail harus 'Lepas' setelah E memasang umpan")
+		var badge_idx := GameManager.bag_find("bait_bobber")
+		if badge_idx < 0 or not gui.bag._slot_badges[badge_idx].visible or gui.bag._slot_badges[badge_idx].text != "E":
+			fails.append("badge E emas harus tampil di slot umpan aktif")
+		gui._unhandled_input(_press("equip_toggle"))
+		if GameManager.equipped_bait() != "":
+			fails.append("E kedua di tas harus melepas umpan")
+		if badge_idx >= 0 and gui.bag._slot_badges[badge_idx].visible:
+			fails.append("badge E harus hilang setelah umpan dilepas")
+	# ikan & pancingan tidak punya logika equip
+	var rod_idx := GameManager.bag_find("rod_basic")
+	if rod_idx >= 0:
+		gui.bag._on_slot_pressed(rod_idx)
+		if gui.bag._bait_btn.visible:
+			fails.append("pancingan tidak boleh punya tombol Pakai/Lepas")
+		gui._unhandled_input(_press("equip_toggle"))
+		if GameManager.equipped_bait() != "":
+			fails.append("E pada pancingan tidak boleh mengubah umpan aktif")
+	var fish_idx := GameManager.bag_find("fish_waderes")
+	if fish_idx >= 0:
+		gui.bag._on_slot_pressed(fish_idx)
+		if gui.bag._bait_btn.visible:
+			fails.append("ikan tidak boleh punya tombol Pakai/Lepas")
+		gui._unhandled_input(_press("equip_toggle"))
+		if GameManager.equipped_bait() != "":
+			fails.append("E pada ikan tidak boleh mengubah umpan aktif")
+	# navigasi panah/WASD saat tas terbuka
+	gui.bag._on_slot_pressed(0)
+	gui._unhandled_input(_press("move_right"))
+	if gui.bag._selected != 1:
+		fails.append("panah kanan harus pindah ke slot 1, dapat %d" % gui.bag._selected)
+	gui._unhandled_input(_press("move_down"))
+	if gui.bag._selected != GameManager.bag.size() - 1:
+		fails.append("panah bawah harus clamp ke item terakhir, dapat %d" % gui.bag._selected)
+	# Esc menutup tas
+	gui._unhandled_input(_press("cancel_fishing"))
+	if gui.bag.visible:
+		fails.append("Esc harus menutup tas")
+	gui.bag.close()
+
+	# pastikan rod+bait siap (rod otomatis aktif, umpan cukup punya stok)
 	if GameManager.bag_find("rod_basic") < 0:
 		GameManager.add_item("rod_basic", 1)
-	if not GameManager.is_equipped("rod_basic"):
-		GameManager.equip_item("rod_basic")
 	if GameManager.bag_find("bait_worm") < 0:
 		GameManager.add_item("bait_worm", 2)
 	if GameManager.equipped_bait() == "":
-		GameManager.equip_item("bait_worm")
+		GameManager.toggle_bait("bait_worm")
 	var bait_before := _bait_qty("bait_worm")
 
 	var player_scn = load("res://Scenes/Entities/Player.tscn")
@@ -298,26 +465,160 @@ func _run_interactive() -> void:
 	else:
 		gui.bag.close()
 
-	# toko: buka/tutup + dialog dari ShopZone + tidak ada unlock peta di toko
+	# toko: 2 tab (Beli/Jual), list + panel detail, stepper jumlah, dialog, Esc/F tutup
 	var shop_zone_scn = load("res://Scripts/World/ShopZone.gd")
 	var sz = shop_zone_scn.new()
 	tree.root.add_child(sz)
+	GameManager.coins = 50
+	GameManager.bag.clear()
+	GameManager.active_bait = ""
+	GameManager.add_item("rod_basic", 1)
+	if GameManager.bag_room_for("bait_bobber") != 14 * 99:
+		fails.append("bag_room_for umpan salah: %d" % GameManager.bag_room_for("bait_bobber"))
 	gui.open_shop(sz)
 	if not gui.shop_visible():
 		fails.append("open_shop harus menampilkan ShopUI")
 	if gui.shop._tab != "buy":
 		fails.append("ShopUI harus mulai di tab Beli")
+	if gui.shop._dialogue_label.text != "welcomeeee!!":
+		fails.append("dialog default toko harus 'welcomeeee!!', dapat '%s'" % gui.shop._dialogue_label.text)
+	# baris beli: 3 umpan + rod_pro (rod_basic yang sudah dimiliki tidak dijual)
+	var buy_ids: Array = []
+	for r in gui.shop._rows:
+		buy_ids.append(r["id"])
+	for need in ["bait_bobber", "bait_seaweed", "bait_worm", "rod_pro"]:
+		if not buy_ids.has(need):
+			fails.append("baris beli harus memuat %s" % need)
+	if buy_ids.has("rod_basic"):
+		fails.append("rod_basic yang sudah dimiliki tidak boleh tampil di daftar beli")
+	# shortcut keyboard: [Q]/[R] pindah tab, panah atas/bawah pilih item
+	gui.shop._unhandled_input(_press("shop_tab_sell"))
+	if gui.shop._tab != "sell":
+		fails.append("shortcut R harus pindah ke tab Jual, tab sekarang '%s'" % gui.shop._tab)
+	gui.shop._unhandled_input(_press("shop_tab_buy"))
+	if gui.shop._tab != "buy":
+		fails.append("shortcut Q harus pindah ke tab Beli, tab sekarang '%s'" % gui.shop._tab)
+	if gui.shop._sel_id != "bait_bobber":
+		fails.append("baris pertama Beli harus terpilih otomatis, dapat '%s'" % gui.shop._sel_id)
+	gui.shop._unhandled_input(_press("move_down"))
+	if gui.shop._sel_id != "bait_seaweed":
+		fails.append("panah bawah di toko harus ke Bait Seaweed, dapat '%s'" % gui.shop._sel_id)
+	gui.shop._unhandled_input(_press("move_up"))
+	if gui.shop._sel_id != "bait_bobber":
+		fails.append("panah atas di toko harus balik ke Bobber, dapat '%s'" % gui.shop._sel_id)
+	gui.shop._unhandled_input(_press("move_up"))
+	if gui.shop._sel_id != "bait_bobber":
+		fails.append("panah atas di baris pertama harus clamp, dapat '%s'" % gui.shop._sel_id)
+	for i in 10:
+		gui.shop._unhandled_input(_press("move_down"))
+	if gui.shop._sel_id != "rod_pro":
+		fails.append("panah bawah berulang harus clamp di baris terakhir (rod_pro), dapat '%s'" % gui.shop._sel_id)
+	# hover/select -> detail + stepper
+	gui.shop._select("buy", "bait_bobber")
+	if gui.shop._d_name.text != "Bobber":
+		fails.append("detail Beli harus menampilkan nama item, dapat '%s'" % gui.shop._d_name.text)
+	if gui.shop._d_meta.text.find("Can") < 0:
+		fails.append("detail umpan harus menampilkan efek (Can -X%%)")
+	if gui.shop._max_qty() != 10:
+		fails.append("maks beli Bobber harus 10 (50 koin / 5), dapat %d" % gui.shop._max_qty())
+	gui.shop._on_plus()
+	if gui.shop._qty != 2:
+		fails.append("tombol + harus menaikkan qty ke 2, dapat %d" % gui.shop._qty)
+	gui.shop._on_minus()
+	if gui.shop._qty != 1:
+		fails.append("tombol - harus menurunkan qty ke 1, dapat %d" % gui.shop._qty)
+	gui.shop._on_max_qty()
+	if gui.shop._qty != 10:
+		fails.append("tombol Maks harus mengisi qty ke 10, dapat %d" % gui.shop._qty)
+	gui.shop._qty = 5
+	gui.shop._unhandled_input(_press("shop_action"))
+	if GameManager.coins != 25:
+		fails.append("beli 5 Bobber harus mengurangi koin 25, sisa %d" % GameManager.coins)
+	if GameManager.item_count("bait_bobber") != 5:
+		fails.append("beli 5 Bobber harus menambah 5 stok, dapat %d" % GameManager.item_count("bait_bobber"))
+	if gui.shop._dialogue_label.text != "mantep, beli lagi ya ntar":
+		fails.append("dialog setelah beli salah: '%s'" % gui.shop._dialogue_label.text)
+	if gui.shop._revert_timer <= 0.0:
+		fails.append("dialog beli harus punya timer balik ke default")
+	if gui.shop._qty != 1:
+		fails.append("qty harus reset ke 1 setelah transaksi, dapat %d" % gui.shop._qty)
+	# pindah tab tidak mengubah dialog; tab jual kosong = placeholder
 	gui.shop._switch_tab("sell")
 	if gui.shop._tab != "sell":
 		fails.append("ShopUI harus bisa pindah ke tab Jual")
-	if gui.shop._dialogue_label.text == "":
-		fails.append("ShopUI dialog tidak boleh kosong")
+	if gui.shop._dialogue_label.text != "mantep, beli lagi ya ntar":
+		fails.append("pindah tab tidak boleh mengubah dialog")
+	if gui.shop._rows.size() != 0 or gui.shop._list.get_child_count() == 0:
+		fails.append("tab Jual tanpa ikan harus menampilkan placeholder")
+	# jual: ikan dikelompokkan, stepper Maks, Jual 1 lalu Jual semua
+	GameManager.add_item("fish_waderes", 4)
+	gui.shop._switch_tab("buy")
+	if gui.shop._dialogue_label.text != "mantep, beli lagi ya ntar":
+		fails.append("pindah tab balik ke Beli tidak boleh mengubah dialog")
+	gui.shop._switch_tab("sell")
+	if gui.shop._rows.size() != 1 or gui.shop._rows[0]["id"] != "fish_waderes":
+		fails.append("tab Jual harus memuat 1 baris fish_waderes")
+	gui.shop._select("sell", "fish_waderes")
+	if gui.shop._max_qty() != 4:
+		fails.append("maks jual fish_waderes harus 4, dapat %d" % gui.shop._max_qty())
+	gui.shop._on_action()
+	if GameManager.item_count("fish_waderes") != 3 or GameManager.coins != 35:
+		fails.append("jual 1 fish_waderes salah: stok %d, koin %d" % [GameManager.item_count("fish_waderes"), GameManager.coins])
+	if gui.shop._dialogue_label.text != "bagus nih tangkepannya":
+		fails.append("dialog setelah jual salah: '%s'" % gui.shop._dialogue_label.text)
+	gui.shop._select("sell", "fish_waderes")
+	gui.shop._on_max_qty()
+	if gui.shop._qty != 3:
+		fails.append("Maks jual sisa fish_waderes harus 3, dapat %d" % gui.shop._qty)
+	gui.shop._on_action()
+	if GameManager.item_count("fish_waderes") != 0 or GameManager.coins != 65:
+		fails.append("jual semua ikan salah: stok %d, koin %d" % [GameManager.item_count("fish_waderes"), GameManager.coins])
+	# dialog transien balik ke default setelah LINE_HOLD_TIME
+	gui.shop._process(gui.shop.LINE_HOLD_TIME + 0.1)
+	if gui.shop._dialogue_label.text != "welcomeeee!!":
+		fails.append("dialog harus balik ke default setelah %.1f dtk, dapat '%s'" % [gui.shop.LINE_HOLD_TIME, gui.shop._dialogue_label.text])
+	# koin kurang: rod_pro (1000) tidak bisa dibeli
+	gui.shop._switch_tab("buy")
+	gui.shop._select("buy", "rod_pro")
+	if not gui.shop._action_btn.disabled or gui.shop._total_label.text != "Koin kurang":
+		fails.append("rod_pro saat koin kurang harus disabled + 'Koin kurang', dapat '%s'" % gui.shop._total_label.text)
+	gui.shop._on_action()
+	gui.shop._unhandled_input(_press("shop_action"))
+	if GameManager.item_count("rod_pro") != 0:
+		fails.append("beli saat koin kurang tidak boleh menambah item (termasuk lewat Enter)")
+	# beli rod_pro -> masuk tas, baris hilang, otomatis jadi rod aktif
+	GameManager.add_coins(935)
+	gui.shop._select("buy", "rod_pro")
+	if gui.shop._max_qty() != 1:
+		fails.append("maks beli pancingan harus 1, dapat %d" % gui.shop._max_qty())
+	gui.shop._on_action()
+	if GameManager.item_count("rod_pro") != 1 or GameManager.active_rod() != "rod_pro":
+		fails.append("beli rod_pro harus masuk tas & otomatis jadi rod aktif")
+	if gui.shop._is_listed("buy", "rod_pro"):
+		fails.append("rod_pro yang sudah dimiliki harus hilang dari daftar beli")
+	# Esc menutup toko
+	gui._unhandled_input(_press("cancel_fishing"))
+	if gui.shop_visible():
+		fails.append("Esc harus menutup toko")
+	# buka lagi = default lagi; F (interact) juga menutup toko
+	gui.open_shop(sz)
+	if gui.shop._dialogue_label.text != "welcomeeee!!":
+		fails.append("buka toko lagi harus mulai dari dialog default")
+	pl._unhandled_input(_press("interact"))
+	if gui.shop_visible():
+		fails.append("F harus menutup toko")
 	if sz.random_line("buy") == "" or sz.random_line("sell") == "":
 		fails.append("ShopZone harus punya dialog beli/jual")
 	if not sz.has_method("random_line"):
 		fails.append("ShopZone.random_line hilang")
 	gui.shop.close()
 	sz.free()
+	# siapkan lagi rod + umpan untuk tes mancing berikutnya
+	GameManager.bag.clear()
+	GameManager.active_bait = ""
+	GameManager.add_item("rod_basic", 1)
+	GameManager.add_item("bait_worm", 2)
+	GameManager.toggle_bait("bait_worm")
 
 	# minigame cancel (Esc saat STRIKE) menutup UI & reset state
 	gui._process(0.0)
@@ -347,6 +648,91 @@ func _run_interactive() -> void:
 	gui._process(0.0)
 	if GameManager.ui_open:
 		fails.append("ui_open harus false setelah minigame dibatalkan")
+
+	# fisika bar hijau & ikan lebih kalem: kecepatan bar dibatasi, ikan tidak lompat jauh
+	var mg2 = gui.minigame
+	mg2.open("fish_waderes")
+	mg2._input_grace = 0.0
+	Input.action_press("minigame_reel")
+	for i in 10:
+		mg2._process(0.1)
+	Input.action_release("minigame_reel")
+	if absf(mg2._bar_vel) > mg2.BAR_MAX_SPEED + 0.01:
+		fails.append("kecepatan bar hijau harus dibatasi %.0f, dapat %.1f" % [mg2.BAR_MAX_SPEED, mg2._bar_vel])
+	# ikan liar lagi (target seluruh track), tapi turunnya diperlambat
+	mg2.open("fish_waderes")
+	mg2._input_grace = 0.0
+	mg2._fish_timer = 999.0
+	var fish_full: float = float(mg2.FISH_SPEED_MIN) + float(mg2.FISH_SPEED_RANGE) * float(mg2._difficulty)
+	mg2._fish_y = 20.0
+	mg2._fish_target = 300.0
+	mg2._process(0.1)
+	var moved_down: float = mg2._fish_y - 20.0
+	var exp_down: float = fish_full * float(mg2.FISH_DOWN_FACTOR) * 0.1
+	if absf(moved_down - exp_down) > 0.2:
+		fails.append("ikan turun harus diperlambat x%.1f: %.2f px (harap %.2f)" % [mg2.FISH_DOWN_FACTOR, moved_down, exp_down])
+	mg2.open("fish_waderes")
+	mg2._input_grace = 0.0
+	mg2._fish_timer = 999.0
+	mg2._fish_y = 300.0
+	mg2._fish_target = 20.0
+	mg2._process(0.1)
+	var moved_up: float = 300.0 - mg2._fish_y
+	var exp_up: float = fish_full * 0.1
+	if absf(moved_up - exp_up) > 0.2:
+		fails.append("ikan naik harus kecepatan penuh: %.2f px (harap %.2f)" % [moved_up, exp_up])
+	# target baru: interval & jangkauan versi lama
+	mg2._fish_timer = 0.0
+	mg2._process(0.0)
+	var lo: float = 0.3 / (0.5 + float(mg2._difficulty))
+	var hi: float = 0.9 / (0.5 + float(mg2._difficulty))
+	if mg2._fish_timer < lo - 0.001 or mg2._fish_timer > hi + 0.001:
+		fails.append("interval target ikan harus %.2f-%.2f, dapat %.2f" % [lo, hi, mg2._fish_timer])
+	if mg2._fish_target < 8.0 or mg2._fish_target > mg2.TRACK_H - 8.0:
+		fails.append("target ikan harus di dalam track 8..%d, dapat %.1f" % [int(mg2.TRACK_H - 8.0), mg2._fish_target])
+	mg2.force_close()
+
+	# minigame: tahan 5 dtk di dalam bar hijau -> langsung menang; bar kiri = waktu keseluruhan
+	mg2.open("fish_waderes")
+	mg2._input_grace = 0.0
+	mg2._fish_timer = 999.0
+	if absf(mg2._progress - 100.0) > 0.01:
+		fails.append("bar waktu minigame harus mulai dari 100, dapat %.1f" % mg2._progress)
+	for i in 56:
+		var bh2: float = mg2._bar_h()
+		mg2._fish_y = mg2._bar_y + bh2 * 0.5
+		mg2._fish_target = mg2._fish_y
+		mg2._process(0.1)
+		if not mg2.visible:
+			break
+	if mg2.visible:
+		fails.append("tahan 5 dtk di bar hijau harus langsung menang")
+	if mg2._hold_time < mg2.HOLD_WIN_TIME - 0.2:
+		fails.append("hold time harus mencapai 5 dtk, dapat %.2f" % mg2._hold_time)
+	# 2,5 dtk: belum menang, bar waktu keseluruhan sudah turun
+	mg2.open("fish_waderes")
+	mg2._input_grace = 0.0
+	mg2._fish_timer = 999.0
+	for i in 25:
+		var bh3: float = mg2._bar_h()
+		mg2._fish_y = mg2._bar_y + bh3 * 0.5
+		mg2._fish_target = mg2._fish_y
+		mg2._process(0.1)
+	if not mg2.visible:
+		fails.append("2,5 dtk di bar hijau belum boleh menang")
+	if mg2._progress >= 99.0:
+		fails.append("bar waktu keseluruhan harus turun, sisa %.1f" % mg2._progress)
+	# waktu habis saat ikan di luar bar -> kalah
+	mg2._hold_time = 0.0
+	mg2._progress = 0.2
+	mg2._fish_timer = 999.0
+	mg2._bar_y = mg2.TRACK_H - mg2._bar_h()
+	mg2._bar_vel = 0.0
+	mg2._fish_y = 4.0
+	mg2._fish_target = 4.0
+	mg2._process(0.1)
+	if mg2.visible:
+		fails.append("waktu keseluruhan habis harus kalah")
 
 	# minigame menang: item masuk tas, state reset, gerak hidup lagi
 	pl._on_zone_enter(zone)

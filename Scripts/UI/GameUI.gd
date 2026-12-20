@@ -1,5 +1,5 @@
 extends CanvasLayer
-## GameUI — akar UI global (autoload). Input B/E + sinkron GameManager.ui_open.
+## GameUI — akar UI global (autoload). Input B + panah tas + sinkron GameManager.ui_open.
 
 var hud: HUD
 var bag: BagUI
@@ -30,9 +30,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		toggle_bag()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("equip_toggle") and bag.visible:
-		bag.equip_selected()
+	elif event.is_action_pressed("cancel_fishing") and bag.visible:
+		bag.close()
+		SFX.play("ui")
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cancel_fishing") and shop.visible:
+		shop.close()
+		SFX.play("ui")
+		get_viewport().set_input_as_handled()
+	elif bag.visible:
+		if event.is_action_pressed("equip_toggle"):
+			bag.toggle_selected_bait()
+			get_viewport().set_input_as_handled()
+			return
+		var dir := Vector2i.ZERO
+		if event.is_action_pressed("move_left"):
+			dir.x = -1
+		elif event.is_action_pressed("move_right"):
+			dir.x = 1
+		elif event.is_action_pressed("move_up"):
+			dir.y = -1
+		elif event.is_action_pressed("move_down"):
+			dir.y = 1
+		if dir != Vector2i.ZERO:
+			bag.move_selection(dir.x, dir.y)
+			get_viewport().set_input_as_handled()
 
 func toggle_bag() -> void:
 	if bag.visible:

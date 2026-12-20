@@ -123,7 +123,7 @@ func _refresh_prompt() -> void:
 			elif GameManager.has_rod_equipped():
 				text = "[F] Kail"
 			else:
-				text = "Butuh pancingan (B -> E)"
+				text = "Butuh pancingan — beli di toko"
 		elif z.is_in_group("shop_zone"):
 			text = "[F] Toko"
 		elif z.is_in_group("unlock_booth") and z.is_unlocked():
