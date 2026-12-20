@@ -279,6 +279,14 @@ Pilih node TileMapLayer → panel **TileSet** di bawah → tab **Paint → Physi
 
 Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor revisi naik tiap batch perubahan logika/konten (Revisi 1 = commit awal).
 
+### Ringkasan cepat revisi terbaru (belum di-commit)
+| Revisi | Inti perubahan |
+| :--- | :--- |
+| **5** | Tas gaya Stardew 640×404 (15 slot, stack ikan 10 / umpan 99), tombol `Buang 1`, HUD koin berikon, minigame hold-win 5 dtk + bar waktu 20 dtk. |
+| **6** | Pancingan otomatis (`active_rod()`), umpan aktif tunggal opsional (`active_bait`), `E`/equip lama dihapus, ikan minigame liar lagi tapi turun diperlambat (`FISH_DOWN_FACTOR 0.5`), koin profil diperbesar. |
+| **7** | Toko ditulis ulang: 2 tab `Beli`/`Jual` + list scroll + panel detail + stepper `[-] N [+]`/`Maks`, dialog keeper reaktif (default `"welcomeeee!!"`, balik default 3,5 dtk) + hook VO, `Esc`/`F` menutup toko, `GameManager.bag_room_for()`. |
+| **8** | Shortcut pakai `[...]`: `[E]` pasang/lepas umpan di tas, `[Q]` Beli / `[R]` Jual, `[↑↓]` pilih item, `[Enter]` aksi di toko; label `Kekayaan` + `GameManager.wealth()` dihapus; ikon koin & baris umpan rata kiri (x=14), angka koin font 20. |
+
 ### Revisi 1 — 2026-12-10 (terakhir 20:49)
 - Commit awal proyek Mancing Mania (`a9da21f`).
 - Menambahkan `README.md` berisi deskripsi game, kontrol, dan cara menjalankan (`e56622d`).
