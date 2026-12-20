@@ -22,7 +22,7 @@ const TRACKS := {
 	"coin": {"file": "sfx_coin.wav", "gain_db": 13.2, "start": 0.0},
 	"step": {"file": "sfx_walk.wav", "gain_db": -13.5, "start": 0.06},
 	# --- BGM: world dipakai juga di toko (toko tetap lagu world, tanpa overlay) ---
-	"bgm_world": {"file": "bgm_world.ogg", "gain_db": 0.0, "start": 0.0, "loop": true},
+	"bgm_world": {"file": "bgm_world.ogg", "gain_db": -2.0, "start": 0.0, "loop": true},
 	"bgm_shop": {"file": "bgm_shop.ogg", "gain_db": 0.0, "start": 0.0, "loop": true},
 	"bgm_minigame": {"file": "bgm_fishing_memento.ogg", "gain_db": -2.0, "start": 0.0, "loop": true},
 	# --- VO merchant (dubbing toko, diputar hanya saat dialog berubah) ---
