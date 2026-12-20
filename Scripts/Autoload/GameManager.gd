@@ -3,14 +3,20 @@ extends Node
 
 const MAX_BAG_SLOTS := 15
 const MAX_EQUIP_SLOTS := 2
+## Start kit pemain baru (belum ada sistem save — berlaku tiap game dibuka).
+const START_COINS := 50
+const START_BAIT := "bait_bobber"
+const START_BAIT_QTY := 10
 
-var coins: int = 0
+var coins: int = START_COINS
 ## Array of { "item_id": String, "quantity": int, "is_equipped": bool }
 var bag: Array = []
 var equipped: Array = ["", ""]  # 2 slot: [rod, bait]
 var unlocked_maps: Dictionary = {"map_1": true, "map_2": false, "map_3": false}
 ## True kalau ada UI (bag/shop/minigame) terbuka — Player blok gerak saat ini.
 var ui_open := false
+## True selama state machine mancing aktif (cast/nibble/minigame).
+var fishing_active := false
 ## Peta tempat mancing sekarang (di-set oleh FishingZone saat player masuk).
 var current_map_id := "map_1"
 
@@ -20,6 +26,8 @@ func notify(msg: String) -> void:
 func _ready() -> void:
 	add_item("rod_basic", 1)
 	equip_item("rod_basic")
+	# Umpan awal sengaja tidak auto-equip: pemain belajar B -> pilih umpan -> E.
+	add_item(START_BAIT, START_BAIT_QTY)
 
 # --- koin ---
 

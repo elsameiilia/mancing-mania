@@ -1,8 +1,6 @@
 extends Node
 ## DataManager — semua data ikan, umpan, pancingan, peta, dan loot table (game_guide.md §6, §7).
 
-const TRASH_CHANCE := 0.8
-
 const FISH := {
 	"trash_can": {"name": "Can", "rarity": "Trash", "sell": 0, "difficulty": 0.0, "icon": "res://Assets/Sprites/Fish/can.png"},
 	"fish_waderes": {"name": "Waderes Fish", "rarity": "Common", "sell": 10, "difficulty": 0.15, "icon": "res://Assets/Sprites/Fish/common_carp.png"},
@@ -25,17 +23,21 @@ const SPECIES := {
 	"Legendary": ["fish_meowjair", "fish_meowjair_catfish"],
 }
 
-## Bobot per rarity per peta (dikalikan (1 + bonus_umpan) untuk 5 rarity ikan).
+## Bobot satu pool: Can (Trash) + 5 tier ikan, lalu dinormalisasi (game_guide.md §6.A).
+## Umpan TIDAK menambah bobot flat — umpamanya mengalikan bobot Can (trash_mult) dan
+## bobot Rare/Super Rare (rare_mult) lewat `BAITS`. Legendary sengaja tidak dikali.
 const WEIGHTS := {
-	"map_1": {"Common": 50.0, "Uncommon": 20.0, "Rare": 10.0, "Super Rare": 5.0, "Legendary": 0.001},
-	"map_2": {"Common": 60.0, "Uncommon": 40.0, "Rare": 20.0, "Super Rare": 8.0, "Legendary": 0.1},
-	"map_3": {"Common": 75.0, "Uncommon": 50.0, "Rare": 25.0, "Super Rare": 10.0, "Legendary": 1.0},
+	"map_1": {"Trash": 55.0, "Common": 50.0, "Uncommon": 20.0, "Rare": 10.0, "Super Rare": 5.0, "Legendary": 0.001},
+	"map_2": {"Trash": 60.0, "Common": 60.0, "Uncommon": 40.0, "Rare": 20.0, "Super Rare": 8.0, "Legendary": 0.1},
+	"map_3": {"Trash": 50.0, "Common": 75.0, "Uncommon": 50.0, "Rare": 25.0, "Super Rare": 10.0, "Legendary": 1.0},
 }
 
+## Umpan: 1 unit = 1 lemparan (dikonsumsi saat STRIKE_MINIGAME mulai).
+## trash_mult = pengali bobot Can, rare_mult = pengali bobot Rare & Super Rare.
 const BAITS := {
-	"bait_bobber": {"name": "Bobber", "price": 20, "bonus": 0.01},
-	"bait_seaweed": {"name": "Seaweed", "price": 50, "bonus": 0.03, "icon": "res://Assets/Sprites/Tools/seaweed.png"},
-	"bait_worm": {"name": "Worm", "price": 70, "bonus": 0.05},
+	"bait_bobber": {"name": "Bobber", "price": 5, "trash_mult": 0.40, "rare_mult": 1.15},
+	"bait_seaweed": {"name": "Seaweed", "price": 12, "trash_mult": 0.20, "rare_mult": 1.35, "icon": "res://Assets/Sprites/Tools/seaweed.png"},
+	"bait_worm": {"name": "Worm", "price": 20, "trash_mult": 0.08, "rare_mult": 1.60},
 }
 
 ## rod_basic gratis; rod_pro placeholder — ganti harga/nama sesuai kebutuhan.
@@ -101,29 +103,53 @@ func price_of(id: String) -> int:
 		return int(RODS[id]["price"])
 	return -1
 
-func bait_bonus(id: String) -> float:
+func bait_trash_mult(id: String) -> float:
 	if id != "" and BAITS.has(id):
-		return float(BAITS[id]["bonus"])
-	return 0.0
+		return float(BAITS[id].get("trash_mult", 1.0))
+	return 1.0
+
+func bait_rare_mult(id: String) -> float:
+	if id != "" and BAITS.has(id):
+		return float(BAITS[id].get("rare_mult", 1.0))
+	return 1.0
+
+## Persen penurunan peluang Can untuk tampilan toko (0.40 -> 60).
+func bait_trash_reduction(id: String) -> int:
+	return int(round((1.0 - bait_trash_mult(id)) * 100.0))
+
+## Persen kenaikan peluang Rare/Super Rare untuk tampilan toko (1.15 -> 15).
+func bait_rare_bonus(id: String) -> int:
+	return int(round((bait_rare_mult(id) - 1.0) * 100.0))
 
 func rarity_of(id: String) -> String:
 	return str(FISH[id]["rarity"]) if FISH.has(id) else ""
 
-## 80% Trash, sisa 20% dibagi weighted ke 5 rarity (+bonus umpan), lalu 50/50 spesies.
-## Bonus umpan ditambahkan sebagai POIN BOBOT absolut (persen x 100), jadi tier
-## langka (Legendary base 0.001) paling terdorong — bukan sekadar x(1+bonus)
-## yang hasilnya identik untuk semua tier.
-func roll_catch(map_id: String, bonus: float) -> String:
-	if randf() < TRASH_CHANCE:
-		return "trash_can"
+func _weight_of(w: Dictionary, rarity: String, rare_mult: float) -> float:
+	var weight := float(w.get(rarity, 0.0))
+	if rarity == "Rare" or rarity == "Super Rare":
+		weight *= rare_mult
+	return weight
+
+## Satu pool ternormalisasi: Can + 5 tier ikan, lalu 50/50 spesies per tier.
+## Umpan mengali bobot Can (trash_mult) dan bobot Rare/Super Rare (rare_mult).
+func roll_catch(map_id: String, bait_id: String = "") -> String:
 	var w: Dictionary = WEIGHTS.get(map_id, WEIGHTS["map_1"])
-	var bonus_pts := bonus * 100.0
-	var total := 0.0
-	for rarity in w:
-		total += float(w[rarity]) + bonus_pts
+	var trash_mult := bait_trash_mult(bait_id)
+	var rare_mult := bait_rare_mult(bait_id)
+	var trash_weight := float(w.get("Trash", 0.0)) * trash_mult
+
+	var total := trash_weight
+	for rarity in SPECIES:
+		total += _weight_of(w, rarity, rare_mult)
+	if total <= 0.0:
+		return "fish_waderes"
+
 	var roll := randf() * total
-	for rarity in w:
-		roll -= float(w[rarity]) + bonus_pts
+	roll -= trash_weight
+	if roll <= 0.0:
+		return "trash_can"
+	for rarity in SPECIES:
+		roll -= _weight_of(w, rarity, rare_mult)
 		if roll <= 0.0:
 			var pool: Array = SPECIES[rarity]
 			return str(pool[randi() % pool.size()])

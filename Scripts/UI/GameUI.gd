@@ -26,7 +26,7 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_bag"):
-		if shop.visible or minigame.visible:
+		if GameManager.fishing_active or shop.visible or minigame.visible:
 			return
 		toggle_bag()
 		get_viewport().set_input_as_handled()
@@ -44,8 +44,8 @@ func toggle_bag() -> void:
 func shop_visible() -> bool:
 	return shop.visible
 
-func open_shop() -> void:
-	shop.open()
+func open_shop(zone: Node = null) -> void:
+	shop.open(zone)
 	SFX.play("ui")
 
 func close_shop() -> void:
@@ -53,3 +53,6 @@ func close_shop() -> void:
 
 func open_minigame(item_id: String) -> void:
 	minigame.open(item_id)
+
+func cancel_minigame() -> void:
+	minigame.force_close()

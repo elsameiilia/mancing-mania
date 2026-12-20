@@ -15,9 +15,10 @@ func _ready() -> void:
 	_interact.area_entered.connect(_on_zone_enter)
 	_interact.area_exited.connect(_on_zone_exit)
 	SignalBus.equipped_slots_updated.connect(_refresh_prompt)
+	SignalBus.map_unlocked.connect(_on_map_unlocked)
 
 func _physics_process(_delta: float) -> void:
-	if GameManager.ui_open:
+	if GameManager.ui_open or _machine.is_busy():
 		velocity = Vector2.ZERO
 	else:
 		velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * SPEED
@@ -33,10 +34,10 @@ func _is_fishing() -> bool:
 
 func _update_animation() -> void:
 	if _is_fishing():
-		var fish_dir := "left" if _facing.x <0 else "right"
+		var fish_dir := "left" if _facing.x < 0 else "right"
 		_anim.play("fishing_" + fish_dir)
 		return
-		
+
 	var dir_name := "front"
 	if abs(_facing.x) > abs(_facing.y):
 		dir_name = "right" if _facing.x > 0 else "left"
@@ -51,6 +52,12 @@ func _update_animation() -> void:
 		_anim.frame = 0
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc = batalkan mancing (hanya saat state mancing aktif)
+	if event.is_action_pressed("cancel_fishing"):
+		if _machine.is_busy():
+			_machine.cancel_fishing()
+			get_viewport().set_input_as_handled()
+			return
 	if not event.is_action_pressed("interact"):
 		return
 	# F saat toko terbuka = tutup toko
@@ -69,9 +76,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if z.is_in_group("fishing_zone"):
-		_machine.start_fishing(str(z.get("map_id")))
+		_machine.start_fishing(str(z.get("map_id")), z.global_position)
 	elif z.is_in_group("shop_zone"):
-		GameUI.open_shop()
+		GameUI.open_shop(z)
 	elif z.is_in_group("unlock_booth"):
 		_unlock(z)
 
@@ -84,16 +91,21 @@ func _unlock(z) -> void:
 		GameManager.notify("Berhasil dibuka: " + str(DataManager.MAPS[map_id]["name"]))
 	else:
 		GameManager.notify("Koin kurang (%d)" % z.cost())
+	_refresh_prompt()
 
 func _pick_zone():
 	var best = null
 	var best_rank := 99
 	for z in _zones:
-		var rank := 3
+		var rank := 5
 		if z.is_in_group("shop_zone"):
 			rank = 1
-		elif z.is_in_group("fishing_zone"):
+		elif z.is_in_group("npc_dialog"):
 			rank = 2
+		elif z.is_in_group("unlock_booth"):
+			rank = 3
+		elif z.is_in_group("fishing_zone"):
+			rank = 4
 		if rank < best_rank:
 			best_rank = rank
 			best = z
@@ -104,7 +116,14 @@ func _refresh_prompt() -> void:
 	var text := ""
 	if z != null:
 		if z.is_in_group("fishing_zone"):
-			text = "[F] Kail" if GameManager.has_rod_equipped() else "Butuh pancingan (B -> E)"
+			var map_id := str(z.get("map_id"))
+			if not GameManager.is_map_unlocked(map_id):
+				var cost := int(DataManager.MAPS.get(map_id, {}).get("unlock_cost", 0))
+				text = "Area terkunci — buka lewat loket (%d koin)" % cost
+			elif GameManager.has_rod_equipped():
+				text = "[F] Kail"
+			else:
+				text = "Butuh pancingan (B -> E)"
 		elif z.is_in_group("shop_zone"):
 			text = "[F] Toko"
 		elif z.is_in_group("unlock_booth") and z.is_unlocked():
@@ -112,6 +131,9 @@ func _refresh_prompt() -> void:
 		elif z.is_in_group("unlock_booth"):
 			text = "[F] Buka %s (%d)" % [str(DataManager.MAPS[z.get("map_id")]["name"]), z.cost()]
 	SignalBus.prompt_changed.emit(text)
+
+func _on_map_unlocked(_map_id: String) -> void:
+	_refresh_prompt()
 
 func _on_zone_enter(a: Area2D) -> void:
 	if not _zones.has(a):

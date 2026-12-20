@@ -17,6 +17,7 @@ var _bar_vel := 0.0
 var _fish_y := 0.0
 var _fish_target := 0.0
 var _fish_timer := 0.0
+var _input_grace := 0.0   # F yang dipakai untuk hook jangan langsung menarik bar
 
 var _panel: Panel
 var _track: Control
@@ -25,12 +26,20 @@ var _fish: Panel
 var _prog_bar: ProgressBar
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_panel = Panel.new()
+	_panel.size = Vector2(PANEL_W, PANEL_H)
+	var panel_sb := StyleBoxFlat.new()
+	panel_sb.bg_color = Color(0.13, 0.11, 0.09, 0.94)
+	panel_sb.border_color = Color(0.78, 0.62, 0.35, 1.0)
+	panel_sb.set_border_width_all(3)
+	panel_sb.set_corner_radius_all(8)
+	_panel.add_theme_stylebox_override("panel", panel_sb)
 	add_child(_panel)
+	get_viewport().size_changed.connect(_place_panel)
 
 	_track = Control.new()
 	_track.position = Vector2(60, 12)
@@ -71,7 +80,15 @@ func _ready() -> void:
 	hint.add_theme_font_size_override("font_size", 12)
 	_panel.add_child(hint)
 
+## Pastikan root full-rect lalu tempatkan panel sesuai ukuran viewport sekarang.
+func _fit_viewport() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_place_panel()
+
 func open(item_id: String) -> void:
+	if not DataManager.FISH.has(item_id):
+		push_warning("MinigameUI.open: item tidak dikenal '%s'" % item_id)
+		return
 	_item_id = item_id
 	_difficulty = float(DataManager.FISH[item_id]["difficulty"])
 	_progress = 50.0
@@ -80,26 +97,23 @@ func open(item_id: String) -> void:
 	_fish_y = TRACK_H * 0.5
 	_fish_target = _fish_y
 	_fish_timer = 0.4
-	_place_panel()
-	visible = true
+	_input_grace = 0.25
+	_fit_viewport()
 	_layout()
+	visible = true
+	move_to_front()
 
-## Panel nempel di samping player, seberang arah hadap (kiri -> kiri, kanan -> kanan).
+## Panel selalu di kanan-tengah layar (tidak tergantung kamera / posisi player).
 func _place_panel() -> void:
-	var left := false
-	var screen := get_viewport_rect().size * 0.5
-	var players := get_tree().get_nodes_in_group("player")
-	if not players.is_empty() and players[0] is Node2D:
-		var p := players[0] as Node2D
-		left = p.get("_facing").x < -0.1
-		screen = get_viewport().get_canvas_transform() * p.global_position
-	var gap := 28.0
-	var x := (screen.x - gap - PANEL_W) if left else (screen.x + gap)
-	var vw := get_viewport_rect().size.x
-	var vh := get_viewport_rect().size.y
-	x = clampf(x, 4.0, vw - PANEL_W - 4.0)
-	var y := clampf(screen.y - PANEL_H * 0.5, 4.0, vh - PANEL_H - 4.0)
-	_panel.position = Vector2(x, y)
+	if _panel == null:
+		return
+	var vp := get_viewport_rect().size
+	_panel.size = Vector2(PANEL_W, PANEL_H)
+	var x := vp.x * 0.5 + 90.0
+	x = clampf(x, 4.0, maxf(4.0, vp.x - PANEL_W - 4.0))
+	var y := (vp.y - PANEL_H) * 0.5
+	y = clampf(y, 4.0, maxf(4.0, vp.y - PANEL_H - 4.0))
+	_panel.position = Vector2(floor(x), floor(y))
 
 func _bar_h() -> float:
 	return BASE_BAR_H + GameManager.rod_bar_bonus()
@@ -109,7 +123,9 @@ func _process(delta: float) -> void:
 		return
 
 	# Bar hijau: reel = dorong ke atas, lepas = gravitasi.
-	if Input.is_action_pressed("minigame_reel"):
+	if _input_grace > 0.0:
+		_input_grace -= delta
+	if _input_grace <= 0.0 and Input.is_action_pressed("minigame_reel"):
 		_bar_vel -= 600.0 * delta
 	else:
 		_bar_vel += 700.0 * delta
@@ -159,3 +175,7 @@ func _layout() -> void:
 func _end(won: bool) -> void:
 	visible = false
 	SignalBus.minigame_finished.emit(won)
+
+## Tutup paksa tanpa emit hasil (dipakai saat Esc membatalkan mancing).
+func force_close() -> void:
+	visible = false

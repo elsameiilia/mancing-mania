@@ -9,12 +9,13 @@ var slot_labels: Array[Label] = []
 var _notify_timer := 0.0
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	coins_label = _label("Koin: 0")
 	coins_label.position = Vector2(10, 8)
 	coins_label.add_theme_font_size_override("font_size", 18)
+	coins_label.text = "Koin: %d" % GameManager.coins
 
 	prompt_label = _label("")
 	prompt_label.anchor_left = 0.5
