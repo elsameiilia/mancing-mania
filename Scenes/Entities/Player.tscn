@@ -22,7 +22,7 @@
 size = Vector2(16, 16)
 
 [sub_resource type="RectangleShape2D" id="shape_interact"]
-size = Vector2(16, 16)
+size = Vector2(11, 16)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_7n77a"]
 animations = [{
@@ -114,6 +114,7 @@ shape = SubResource("shape_body")
 collision_mask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea" unique_id=594432726]
+position = Vector2(-2.5, 0)
 shape = SubResource("shape_interact")
 
 [node name="FishingMachine" type="Node2D" parent="." unique_id=1032641963]
