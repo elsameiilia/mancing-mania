@@ -175,7 +175,7 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 	if not m.on_interact():
 		fails.append("F saat CAST harus dikonsumsi")
 	if m.state != m.State.CAST_IDLE:
-		fails.append("F kedua saat CAST tidak boleh hook manual (minigame muncul otomatis)")
+		fails.append("F saat CAST tidak boleh hook manual")
 	# Esc sebelum timer habis: batal tanpa memotong umpan
 	m.cancel_fishing()
 	if m.state != m.State.IDLE or GameManager.fishing_active:
@@ -190,13 +190,19 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 	m.cancel_fishing()
 	if _bait_qty("bait_worm") != 3:
 		fails.append("cancel saat CAST_IDLE tidak boleh memotong umpan")
-	# timer habis -> minigame muncul otomatis: umpan -1 & tetap terpakai walau batal
+	# timer habis -> NIBBLE, belum potong umpan; F -> minigame + potong umpan
 	if not m.start_fishing("map_1"):
 		fails.append("start_fishing ke-2 gagal")
 	m._timer = 0.0
 	m._process(0.1)
+	if m.state != m.State.NIBBLE_WARNING:
+		fails.append("timer cast harus masuk NIBBLE_WARNING")
+	if _bait_qty("bait_worm") != 3:
+		fails.append("umpan tidak boleh dipotong saat NIBBLE")
+	if not m.on_interact():
+		fails.append("F saat NIBBLE harus hook")
 	if m.state != m.State.STRIKE_MINIGAME:
-		fails.append("timer habis harus langsung STRIKE_MINIGAME (auto minigame)")
+		fails.append("F saat NIBBLE harus masuk STRIKE_MINIGAME")
 	if not GameUI.minigame.visible:
 		fails.append("minigame UI harus otomatis muncul saat timer habis")
 	if _bait_qty("bait_worm") != 2:
@@ -620,15 +626,18 @@ func _run_interactive() -> void:
 	GameManager.add_item("bait_worm", 2)
 	GameManager.toggle_bait("bait_worm")
 
-	# minigame cancel (Esc saat STRIKE) menutup UI & reset state
+	# Nibble harus ditekan F untuk masuk minigame.
 	gui._process(0.0)
 	pl._on_zone_enter(zone)
 	gui._process(0.0)
 	pl._unhandled_input(_press("interact"))
 	pl._machine._timer = 0.0
 	pl._machine._process(0.1)
+	if pl._machine.state != pl._machine.State.NIBBLE_WARNING:
+		fails.append("interactive: timer habis harus masuk NIBBLE_WARNING")
+	pl._unhandled_input(_press("interact"))
 	if pl._machine.state != pl._machine.State.STRIKE_MINIGAME:
-		fails.append("interactive: timer habis harus masuk STRIKE_MINIGAME")
+		fails.append("interactive: F saat NIBBLE harus masuk STRIKE_MINIGAME")
 	if not gui.minigame.visible:
 		fails.append("minigame UI harus terbuka saat STRIKE_MINIGAME")
 	var mg = gui.minigame
@@ -662,6 +671,7 @@ func _run_interactive() -> void:
 	# ikan liar lagi (target seluruh track), tapi turunnya diperlambat
 	mg2.open("fish_waderes")
 	mg2._input_grace = 0.0
+	mg2._progress = 50.0
 	mg2._fish_timer = 999.0
 	var fish_full: float = float(mg2.FISH_SPEED_MIN) + float(mg2.FISH_SPEED_RANGE) * float(mg2._difficulty)
 	mg2._fish_y = 20.0
@@ -673,6 +683,7 @@ func _run_interactive() -> void:
 		fails.append("ikan turun harus diperlambat x%.1f: %.2f px (harap %.2f)" % [mg2.FISH_DOWN_FACTOR, moved_down, exp_down])
 	mg2.open("fish_waderes")
 	mg2._input_grace = 0.0
+	mg2._progress = 50.0
 	mg2._fish_timer = 999.0
 	mg2._fish_y = 300.0
 	mg2._fish_target = 20.0
@@ -683,7 +694,7 @@ func _run_interactive() -> void:
 		fails.append("ikan naik harus kecepatan penuh: %.2f px (harap %.2f)" % [moved_up, exp_up])
 	# target baru: interval & jangkauan versi lama
 	mg2._fish_timer = 0.0
-	mg2._process(0.0)
+	mg2._process(0.01)
 	var lo: float = 0.3 / (0.5 + float(mg2._difficulty))
 	var hi: float = 0.9 / (0.5 + float(mg2._difficulty))
 	if mg2._fish_timer < lo - 0.001 or mg2._fish_timer > hi + 0.001:
@@ -692,24 +703,26 @@ func _run_interactive() -> void:
 		fails.append("target ikan harus di dalam track 8..%d, dapat %.1f" % [int(mg2.TRACK_H - 8.0), mg2._fish_target])
 	mg2.force_close()
 
-	# minigame: tahan 5 dtk di dalam bar hijau -> langsung menang; bar kiri = waktu keseluruhan
+	# minigame: bar mulai 100, dipertahankan; timer habis atau bar 0 -> kalah
 	mg2.open("fish_waderes")
 	mg2._input_grace = 0.0
 	mg2._fish_timer = 999.0
 	if absf(mg2._progress - 100.0) > 0.01:
-		fails.append("bar waktu minigame harus mulai dari 100, dapat %.1f" % mg2._progress)
-	for i in 56:
+		fails.append("bar minigame harus mulai dari 100, dapat %.1f" % mg2._progress)
+	if absf(mg2._time_left - mg2.TIME_LIMIT) > 0.01:
+		fails.append("timer minigame harus mulai dari %.1f" % mg2.TIME_LIMIT)
+	for i in 20:
 		var bh2: float = mg2._bar_h()
 		mg2._fish_y = mg2._bar_y + bh2 * 0.5
 		mg2._fish_target = mg2._fish_y
 		mg2._process(0.1)
 		if not mg2.visible:
 			break
-	if mg2.visible:
-		fails.append("tahan 5 dtk di bar hijau harus langsung menang")
-	if mg2._hold_time < mg2.HOLD_WIN_TIME - 0.2:
-		fails.append("hold time harus mencapai 5 dtk, dapat %.2f" % mg2._hold_time)
-	# 2,5 dtk: belum menang, bar waktu keseluruhan sudah turun
+	if not mg2.visible:
+		fails.append("bar masih tertahan di dalam harus tetap aktif")
+	if mg2._progress <= 0.0 or mg2._progress > 100.0:
+		fails.append("bar harus berada di 0..100, dapat %.2f" % mg2._progress)
+	# bar tetap turun karena timer berjalan
 	mg2.open("fish_waderes")
 	mg2._input_grace = 0.0
 	mg2._fish_timer = 999.0
@@ -720,11 +733,11 @@ func _run_interactive() -> void:
 		mg2._process(0.1)
 	if not mg2.visible:
 		fails.append("2,5 dtk di bar hijau belum boleh menang")
-	if mg2._progress >= 99.0:
-		fails.append("bar waktu keseluruhan harus turun, sisa %.1f" % mg2._progress)
-	# waktu habis saat ikan di luar bar -> kalah
-	mg2._hold_time = 0.0
+	if mg2._time_left >= mg2.TIME_LIMIT:
+		fails.append("timer harus turun, sisa %.1f" % mg2._time_left)
+	# bar habis -> kalah
 	mg2._progress = 0.2
+	mg2._time_left = mg2.TIME_LIMIT
 	mg2._fish_timer = 999.0
 	mg2._bar_y = mg2.TRACK_H - mg2._bar_h()
 	mg2._bar_vel = 0.0
@@ -732,7 +745,17 @@ func _run_interactive() -> void:
 	mg2._fish_target = 4.0
 	mg2._process(0.1)
 	if mg2.visible:
-		fails.append("waktu keseluruhan habis harus kalah")
+		fails.append("progress habis harus kalah")
+	# timer habis juga kalah walau progress masih ada
+	mg2.open("fish_waderes")
+	mg2._progress = 50.0
+	mg2._time_left = 0.01
+	mg2._fish_timer = 999.0
+	mg2._fish_y = mg2._bar_y + mg2._bar_h() * 0.5
+	mg2._fish_target = mg2._fish_y
+	mg2._process(0.1)
+	if mg2.visible:
+		fails.append("timer habis harus kalah")
 
 	# minigame menang: item masuk tas, state reset, gerak hidup lagi
 	pl._on_zone_enter(zone)
@@ -740,8 +763,9 @@ func _run_interactive() -> void:
 	pl._unhandled_input(_press("interact"))
 	pl._machine._timer = 0.0
 	pl._machine._process(0.1)
+	pl._unhandled_input(_press("interact"))
 	if pl._machine.state != pl._machine.State.STRIKE_MINIGAME:
-		fails.append("interactive: minigame otomatis kedua harus masuk STRIKE_MINIGAME")
+		fails.append("interactive: F saat NIBBLE kedua harus masuk STRIKE_MINIGAME")
 	var pending := str(pl._machine._pending)
 	gui.minigame._end(true)
 	await tree.process_frame

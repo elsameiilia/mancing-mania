@@ -68,23 +68,30 @@ res://
   * **Umpan opsional (boleh kosong):** satu `GameManager.active_bait` (default `""`). Pasang/lepas lewat Tas — tekan `E` pada slot umpan terpilih, klik baris umpan di ringkasan kiri, atau tombol `Pakai`/`Lepas` di detail. Tidak ada `is_equipped` di data tas.
   * Selain umpan, **tidak ada** logika equip: ikan tidak bisa dipakai, pancingan tidak dipilih manual.
 
-### B. Fishing Mechanics (Cast Wait + Minigame)
-Requires a Fishing Rod equipped in one of the 2 active slots and an unlocked map (`GameManager.is_map_unlocked(map_id)`). Mancing **hanya** bisa dimulai saat berdiri di dalam `FishingZone` (Area2D) dan menekan `F` (`interact`). Selama mancing aktif, gerakan Player terkunci, tas (`B`) diblok, dan `Esc` (`cancel_fishing`) membatalkan mancing. Setelah `F` ditekan, jalankan state machine berikut:
+### B. Fishing Mechanics (3-Stage Bite + Timed Minigame)
+Requires a Fishing Rod and an unlocked map (`GameManager.is_map_unlocked(map_id)`). Mancing **hanya** bisa dimulai saat berdiri di dalam `FishingZone` (Area2D) dan menekan `F` (`interact`). Selama mancing aktif, gerakan Player terkunci, tas (`B`) diblok, dan `Esc` (`cancel_fishing`) membatalkan mancing. Setelah `F` ditekan, jalankan state machine berikut:
 1. **Stage 1: Cast / Menunggu (`CAST_IDLE`)**
    * Bobber floats in the water. Tunggu timer acak **2.0-3.0 detik** (`CAST_WAIT_MIN` / `CAST_WAIT_MAX`).
-   * Tidak perlu menekan `F` lagi untuk memunculkan minigame; tekan `F` saat menunggu hanya memunculkan notifikasi "Tunggu ikannya menggigit...".
-   * `Esc` saat menunggu membatalkan mancing **tanpa** memotong umpan.
-2. **Stage 2: Strike (`STRIKE_MINIGAME`)**
-   * Begitu timer habis, minigame **langsung terbuka otomatis** (`SignalBus.minigame_start`).
-   * **Bait Consumption Rule:** If bait is equipped in the active slots, **1 unit of equipped bait is immediately consumed** from the stack as soon as `STRIKE_MINIGAME` starts, regardless of whether the player succeeds, fails, or cancels (`Esc`) the minigame. (If stack reaches `0`, automatically unequip the bait slot). Cancelling during `CAST_IDLE` (via `Esc`) does **not** consume bait.
+    * Tekan `F` saat menunggu hanya memunculkan notifikasi "Tunggu ikannya menggigit...".
+    * `Esc` saat menunggu membatalkan mancing **tanpa** memotong umpan.
+2. **Stage 2: Nibble / Warning (`NIBBLE_WARNING`)**
+    * Setelah timer habis, tanda `!` muncul di atas bobber dan SFX splash diputar.
+    * Pemain punya waktu acak **1.0-1.5 detik** (`NIBBLE_MIN` / `NIBBLE_MAX`) untuk menekan `F`.
+    * Tekan `F` dalam jendela ini untuk mengait ikan dan masuk Stage 3. Gagal menekan sampai timer habis = ikan lepas, kembali `IDLE`, umpan tidak dikonsumsi.
+    * `Esc` membatalkan tanpa konsumsi umpan.
+3. **Stage 3: Strike / Minigame (`STRIKE_MINIGAME`)**
+    * Setelah `F` berhasil di Stage 2, minigame terbuka (`SignalBus.minigame_start`).
+    * **Bait Consumption Rule:** 1 unit umpan aktif langsung dikonsumsi saat Stage 3 mulai, walau pemain menang, kalah, atau membatalkan minigame (`Esc`). Jika stok habis, umpan otomatis nonaktif.
    * **Minigame Gameplay (Stardew Valley Style):**
 	 * A vertical UI bar containing a player-controlled green catch bar and an erratic fish icon.
 	 * Holding `minigame_reel` moves the green bar up; releasing lets gravity pull it down.
-	 * **Revisi 5:** metrik bar kiri = **penanda waktu keseluruhan** (`_progress` mulai 100, turun tetap `100 / TIME_LIMIT` per detik, `TIME_LIMIT = 20` detik); habis = ikan kabur (kalah).
-	 * **Cara menang:** selama ikan berada di dalam bar hijau, `_hold_time` bertambah (di luar bar berkurang pelan 0,5×). Begitu `_hold_time >= HOLD_WIN_TIME` (**5,0 detik**) → minigame **langsung selesai menang** (`_end(true)`) tanpa menunggu bar penuh. Hint bawah menampilkan `X.X / 5.0 dtk`.
+ 	 * **Progress meter:** mulai dari `100%`. Saat ikan berada di dalam bar hijau, bar dipertahankan dan pulih sedikit (`PROGRESS_GAIN = 8%/detik`, maksimum 100%). Saat ikan di luar bar, progress turun sebesar `PROGRESS_LOSS_BASE + PROGRESS_LOSS_DIFFICULTY × difficulty` per detik. Tugas pemain mempertahankan bar dengan menjaga ikan tetap di dalam bar hijau.
+ 	 * **Timer:** `TIME_LIMIT = 20` detik. Timer mulai penuh dan terus turun selama minigame.
+	 * **Selesai sukses:** timer habis setelah bar masih lebih dari `0%`; ikan masuk tas.
+	 * **Kalah:** progress mencapai `0%` **atau** timer habis saat tangkapan gagal dipertahankan.
 	 * Fish movement speed/erraticism scales with Fish Rarity.
 	 * **Revisi 6 (ikan kembali liar, turun diperlambat):** ikan lagi bergerak `60 + 180 × difficulty` px/s, ganti target tiap `rand(0.3–0.9) / (0.5 + difficulty)` detik, target bisa ke seluruh track (`8 .. TRACK_H-8`). Yang diubah cuma arah turun: kalau target di bawah posisi ikan (`_fish_target > _fish_y`), kecepatan dikali `FISH_DOWN_FACTOR = 0.5` supaya tidak langsung drop. Bar hijau tetap kalem: `REEL_ACCEL = 420`, `GRAVITY_ACCEL = 480`, `BAR_MAX_SPEED = 220` px/s.
-	 * Kalah kalau waktu keseluruhan habis (`_progress <= 0`). Menang menambahkan `+1` item ke stack di Bag (`add_item`, ikan maks 10/slot).
+ 	 * Menang menambahkan `+1` item ke stack di Bag (`add_item`, ikan maks 10/slot). Kalah tidak menambah item.
 
 ---
 

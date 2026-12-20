@@ -1,13 +1,15 @@
 extends Node2D
 class_name FishingMachine
 ## State machine mancing (game_guide.md §4.B).
-## Lempar pancing (F) -> tunggu 2-3 detik -> minigame muncul otomatis (tanpa tekan F lagi).
+## Lempar F -> tunggu -> tanda ! -> tekan F -> minigame.
 
 enum State { IDLE, CAST_IDLE, NIBBLE_WARNING, STRIKE_MINIGAME }
 
 const BOB_CAST_DISTANCE := 30.0
 const CAST_WAIT_MIN := 2.0   # detik sebelum minigame muncul otomatis
 const CAST_WAIT_MAX := 3.0
+const NIBBLE_MIN := 1.0
+const NIBBLE_MAX := 1.5
 
 var state: State = State.IDLE
 var _timer := 0.0
@@ -67,9 +69,11 @@ func _process(delta: float) -> void:
 	if state == State.CAST_IDLE:
 		_timer -= delta
 		if _timer <= 0.0:
-			# Ikan langsung menggigit -> minigame terbuka otomatis.
+			# Stage 2: ikan menggigit, pemain punya waktu tekan F.
 			SFX.play("splash")
-			_hook()
+			state = State.NIBBLE_WARNING
+			_timer = randf_range(NIBBLE_MIN, NIBBLE_MAX)
+			queue_redraw()
 	elif state == State.NIBBLE_WARNING:
 		_timer -= delta
 		if _timer <= 0.0:
