@@ -19,10 +19,10 @@
 [ext_resource type="Texture2D" uid="uid://cn7l4yr56safd" path="res://Assets/Sprites/Chara/Walk right (4).png" id="18_bydt1"]
 
 [sub_resource type="RectangleShape2D" id="shape_body"]
-size = Vector2(12, 14)
+size = Vector2(16, 16)
 
 [sub_resource type="RectangleShape2D" id="shape_interact"]
-size = Vector2(56, 56)
+size = Vector2(16, 16)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_7n77a"]
 animations = [{

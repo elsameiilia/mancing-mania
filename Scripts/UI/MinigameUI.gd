@@ -1,17 +1,19 @@
 extends Control
 class_name MinigameUI
 ## Bar hijau naik saat minigame_reel ditahan, turun oleh gravitasi.
-## Menang: tahan ikan di dalam bar hijau selama HOLD_WIN_TIME (5 dtk) -> langsung selesai.
-## Bar progres di kiri = penanda waktu keseluruhan (TIME_LIMIT); habis = ikan kabur.
+## Progress mulai 100% dan dipertahankan selama ikan berada di bar hijau.
+## Progress habis atau timer habis = ikan lepas.
 
 const TRACK_W := 48.0
 const TRACK_H := 320.0        # memanjang vertikal (dulu 240)
 const BASE_BAR_H := 64.0
 const PANEL_W := 150.0
 const PANEL_H := 396.0        # 12 + 320 track + 64 hint 2 baris
-const HOLD_WIN_TIME := 5.0    # total detik ikan di dalam bar hijau untuk menang instan
 const TIME_LIMIT := 20.0      # batas waktu keseluruhan minigame (detik)
-const HOLD_DECAY_RATE := 0.5  # hold berkurang 0.5x saat ikan di luar bar hijau
+const WIN_HOLD_TIME := 0.5   # tahan bar di 100% selama ini untuk menang
+const PROGRESS_GAIN := 15.0
+const PROGRESS_LOSS_BASE := 8.0
+const PROGRESS_LOSS_DIFFICULTY := 20.0
 ## Fisika bar hijau (dilunakkan supaya tidak terlalu sensitif).
 const REEL_ACCEL := 420.0
 const GRAVITY_ACCEL := 480.0
@@ -23,8 +25,10 @@ const FISH_DOWN_FACTOR := 0.5
 
 var _item_id := ""
 var _difficulty := 0.5
-var _progress := 100.0        # sisa waktu keseluruhan (0..100)
-var _hold_time := 0.0         # akumulasi waktu ikan di dalam bar hijau
+var _progress := 100.0        # stamina tangkapan (100..0)
+var _time_left := TIME_LIMIT
+var _full_hold := 0.0        # lama bar bertahan di 100%
+var _was_dropped := false    # bar sempat turun (syarat "kembali ke 100%")
 var _bar_y := 0.0      # posisi atas bar hijau (lokal track)
 var _bar_vel := 0.0
 var _fish_y := 0.0
@@ -106,7 +110,9 @@ func open(item_id: String) -> void:
 	_item_id = item_id
 	_difficulty = float(DataManager.FISH[item_id]["difficulty"])
 	_progress = 100.0
-	_hold_time = 0.0
+	_time_left = TIME_LIMIT
+	_full_hold = 0.0
+	_was_dropped = false
 	_bar_y = (TRACK_H - _bar_h()) * 0.5
 	_bar_vel = 0.0
 	_fish_y = TRACK_H * 0.5
@@ -166,23 +172,33 @@ func _process(delta: float) -> void:
 		fish_speed *= FISH_DOWN_FACTOR
 	_fish_y = move_toward(_fish_y, _fish_target, fish_speed * delta)
 
-	# Hold: ikan di dalam bar hijau = tahan bertambah; di luar = berkurang pelan (tidak langsung nol).
+	# Progress: ikan di dalam bar hijau = pertahankan/pulihkan sedikit;
+	# ikan di luar = bar turun. Player harus menjaga ikan tetap tertangkap.
 	var pad := 6.0
 	var inside := _fish_y >= _bar_y + pad and _fish_y <= _bar_y + bh - pad
 	if inside:
-		_hold_time += delta
+		_progress += PROGRESS_GAIN * delta
 	else:
-		_hold_time = maxf(0.0, _hold_time - delta * HOLD_DECAY_RATE)
+		_progress -= (PROGRESS_LOSS_BASE + PROGRESS_LOSS_DIFFICULTY * _difficulty) * delta
 
-	# Bar kiri = penanda waktu keseluruhan (selalu turun).
-	_progress -= (100.0 / TIME_LIMIT) * delta
+	_time_left -= delta
 	_progress = clampf(_progress, 0.0, 100.0)
+	_time_left = maxf(_time_left, 0.0)
+
+	# Menang: bar sempat turun lalu kembali ke 100% dan tahan WIN_HOLD_TIME.
+	if _progress < 100.0:
+		_was_dropped = true
+		_full_hold = 0.0
+	elif _was_dropped:
+		_full_hold += delta
 
 	_layout()
 
-	if _hold_time >= HOLD_WIN_TIME:
+	if _full_hold >= WIN_HOLD_TIME:
 		_end(true)
 	elif _progress <= 0.0:
+		_end(false)
+	elif _time_left <= 0.0:
 		_end(false)
 
 func _layout() -> void:
@@ -193,7 +209,7 @@ func _layout() -> void:
 	_fish.position = Vector2(TRACK_W * 0.5 - 10, _fish_y - 10)
 	_fish.size = Vector2(20, 20)
 	_prog_bar.value = _progress
-	_hint.text = "Tahan F / Spasi / Klik\n%.1f / %.1f dtk" % [minf(_hold_time, HOLD_WIN_TIME), HOLD_WIN_TIME]
+	_hint.text = "Tahan F / Spasi" 
 
 func _end(won: bool) -> void:
 	visible = false
