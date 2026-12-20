@@ -8,6 +8,9 @@ extends Node
 
 const DIR := "res://Assets/Audios/"
 const FOOTSTEP_MONITOR := preload("res://Scripts/Audio/FootstepMonitor.gd")
+## Bus audio (dibuat SettingsManager): BGM di Music, one-shot/VO/langkah di SFX.
+const BUS_SFX := "SFX"
+const BUS_MUSIC := "Music"
 
 const TRACKS := {
 	# --- SFX core ---
@@ -54,12 +57,15 @@ var _overlay_tween: Tween
 var _footsteps: Node
 
 func _ready() -> void:
+	# Audio tetap jalan saat SceneTree di-pause (menu jeda): kalau tidak, BGM ikut mati.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for key in TRACKS:
 		_streams[key] = _load_stream(key)
 		if BGM_KEYS.has(key):
 			continue
 		var p := AudioStreamPlayer.new()
 		p.stream = _streams[key]
+		p.bus = _resolve_bus(BUS_SFX)
 		add_child(p)
 		_players[key] = p
 
@@ -81,8 +87,21 @@ func _bgm_base(key: String) -> float:
 
 func _make_bgm_player() -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = _resolve_bus(BUS_MUSIC)
 	add_child(p)
 	return p
+
+## Bus yang dipakai player untuk key ini (dipakai tes).
+func bus_of(key: String) -> String:
+	if BGM_KEYS.has(key):
+		return _resolve_bus(BUS_MUSIC)
+	if _players.has(key):
+		return (_players[key] as AudioStreamPlayer).bus
+	return ""
+
+## Bus diminta kalau ada; kalau SettingsManager belum bikin bus, fallback ke Master.
+func _resolve_bus(bus_name: String) -> String:
+	return bus_name if AudioServer.get_bus_index(bus_name) != -1 else "Master"
 
 func _load_stream(key: String) -> AudioStream:
 	var path: String = DIR + str(TRACKS[key]["file"])

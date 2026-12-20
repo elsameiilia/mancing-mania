@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="mancing-mania"
-run/main_scene="res://Scene/Map/map_main.tscn"
+run/main_scene="res://Scenes/UI/HomeScreen.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -20,9 +20,11 @@ config/icon="res://icon.svg"
 SignalBus="*res://Scripts/Autoload/SignalBus.gd"
 DataManager="*res://Scripts/Autoload/DataManager.gd"
 GameManager="*res://Scripts/Autoload/GameManager.gd"
+SettingsManager="*res://Scripts/Autoload/SettingsManager.gd"
 SaveManager="*res://Scripts/Autoload/SaveManager.gd"
 SFX="*res://Scripts/Autoload/SFX.gd"
 GameUI="*res://Scenes/UI/GameUI.tscn"
+MenuUI="*res://Scripts/UI/MenuUI.gd"
 
 [display]
 

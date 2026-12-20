@@ -38,7 +38,12 @@ var save_path := SAVE_PATH
 var autosave_enabled := true
 ## Simpan saat game ditutup / tree dibongkar (tes mematikannya).
 var save_on_exit := true
+## True kalau sudah ada progress nyata (save sesi sebelumnya / pemain pernah masuk game /
+## save manual). Save awal yang ditulis otomatis saat pertama kali boot TIDAK dihitung,
+## supaya menu Home tahu kapan tombol "Lanjut" layak aktif.
+var has_progress := false
 
+var _booting := false
 var _dirty := false
 var _loading := false
 
@@ -54,8 +59,11 @@ func _ready() -> void:
 		autosave_enabled = false
 		return
 	# Pemain lama: state ditimpa isi save. Pemain baru / save rusak: tulis save awal.
+	_booting = true
+	has_progress = FileAccess.file_exists(save_path)
 	if not load_game(false):
 		save_game(false)
+	_booting = false
 
 func _process(_delta: float) -> void:
 	if _dirty and autosave_enabled:
@@ -89,6 +97,11 @@ func delete_save() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	_dirty = false
+	has_progress = false
+
+## Tandai pemain sudah masuk game (dipakai Home supaya "Lanjut" langsung aktif).
+func mark_started() -> void:
+	has_progress = true
 
 ## Reset ke start kit pemain baru (sama dengan GameManager._ready()).
 func reset_to_new_game() -> void:
@@ -129,6 +142,8 @@ func save_game(manual := false) -> bool:
 			GameManager.notify(MSG_SAVE_FAILED)
 		return false
 	_dirty = false
+	if not _booting:
+		has_progress = true
 	if manual:
 		GameManager.notify(MSG_SAVED)
 	return true
@@ -162,6 +177,8 @@ func load_game(manual := false) -> bool:
 	_emit_state()
 	_loading = false
 	_dirty = false
+	if not _booting:
+		has_progress = true
 	if manual:
 		GameManager.notify(MSG_LOADED)
 	return true

@@ -181,6 +181,15 @@ func _ready() -> void:
 	# save/load: round-trip, autosave, [F5]/[F9], file rusak, save saat keluar
 	_test_save(fails)
 
+	# settings: bus Music/SFX, volume, fullscreen, settings.cfg
+	_test_settings(fails)
+
+	# menu jeda [Esc]: buka/tutup, pause, guard saat sibuk, panel pengaturan & bantuan
+	_test_menu(fails)
+
+	# home: background auto-pan, tombol Lanjut/Mulai Baru/Pengaturan/Bantuan/Keluar, HUD
+	_test_home(fails)
+
 	# audio: tabel track + file asli di Assets/Audios/ + overlay BGM
 	for k in ["cast", "splash", "bite", "reel", "catch", "catch_junk", "escape", "ui", "coin", "step",
 			"bgm_world", "bgm_shop", "bgm_minigame", "vo_shop_hello", "vo_shop_buy", "vo_shop_sell", "vo_shop_bye"]:
@@ -418,6 +427,398 @@ func _write_text(path: String, text: String) -> void:
 		return
 	f.store_string(text)
 	f.close()
+
+func _test_settings(fails: Array[String]) -> void:
+	# run headless otomatis pakai file tes (settings asli tidak disentuh)
+	if SettingsManager.cfg_path != SettingsManager.TEST_CFG_PATH:
+		fails.append("run headless harus pakai settings tes, dapat '%s'" % SettingsManager.cfg_path)
+	for b in ["Master", "Music", "SFX"]:
+		if AudioServer.get_bus_index(b) < 0:
+			fails.append("audio bus hilang: " + b)
+
+	# routing: one-shot/VO/langkah di SFX, BGM di Music
+	for key in ["cast", "step", "ui", "coin", "vo_shop_buy"]:
+		if SFX.bus_of(key) != "SFX":
+			fails.append("%s harus di bus SFX, dapat '%s'" % [key, SFX.bus_of(key)])
+	for key in ["bgm_world", "bgm_shop", "bgm_minigame"]:
+		if SFX.bus_of(key) != "Music":
+			fails.append("%s harus di bus Music, dapat '%s'" % [key, SFX.bus_of(key)])
+	if SFX.bus_of("key_ngawur") != "":
+		fails.append("bus_of key tak dikenal harus kosong")
+
+	SettingsManager.delete_settings_file()
+	SettingsManager.reset_defaults()
+
+	# volume -> bus AudioServer + tersimpan ke cfg
+	SettingsManager.set_volume("Music", 0.25)
+	var music_idx := AudioServer.get_bus_index("Music")
+	if absf(SettingsManager.get_volume("Music") - 0.25) > 0.001:
+		fails.append("get_volume Music harus 0.25, dapat %.3f" % SettingsManager.get_volume("Music"))
+	if absf(AudioServer.get_bus_volume_db(music_idx) - linear_to_db(0.25)) > 0.01:
+		fails.append("bus Music harus %.2f dB, dapat %.2f" % [linear_to_db(0.25), AudioServer.get_bus_volume_db(music_idx)])
+	if AudioServer.is_bus_mute(music_idx):
+		fails.append("bus Music tidak boleh mute di volume 0.25")
+	if not FileAccess.file_exists(SettingsManager.cfg_path):
+		fails.append("set_volume harus menulis settings.cfg tes")
+
+	# volume 0 = mute penuh
+	SettingsManager.set_volume("SFX", 0.0)
+	var sfx_idx := AudioServer.get_bus_index("SFX")
+	if not AudioServer.is_bus_mute(sfx_idx):
+		fails.append("volume 0 harus mute bus SFX")
+	if SettingsManager.get_volume("SFX") != 0.0:
+		fails.append("get_volume SFX harus 0.0 saat mute, dapat %.3f" % SettingsManager.get_volume("SFX"))
+	SettingsManager.set_volume("SFX", 0.9)
+	if AudioServer.is_bus_mute(sfx_idx):
+		fails.append("volume > 0 harus unmute bus SFX")
+
+	# clamp 0..1 (Master tidak diekspos: volume Master harus tetap 0 dB)
+	SettingsManager.set_volume("Music", 5.0)
+	if SettingsManager.get_volume("Music") > 1.0:
+		fails.append("volume harus di-clamp maksimal 1.0")
+	SettingsManager.set_volume("Music", -2.0)
+	if SettingsManager.get_volume("Music") < 0.0:
+		fails.append("volume harus di-clamp minimal 0.0")
+	var master_idx := AudioServer.get_bus_index("Master")
+	SettingsManager.set_volume("Master", 0.1)
+	if absf(AudioServer.get_bus_volume_db(master_idx)) > 0.01:
+		fails.append("Master tidak boleh ikut diatur (volume jadi dobel), dB = %.2f" % AudioServer.get_bus_volume_db(master_idx))
+	if absf(SettingsManager.get_volume("Master") - 1.0) > 0.001:
+		fails.append("get_volume Master harus tetap 1.0, dapat %.3f" % SettingsManager.get_volume("Master"))
+
+	# load_settings dari cfg manual (field master lama diabaikan)
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "master", 0.1)
+	cfg.set_value("audio", "music", 0.4)
+	cfg.set_value("audio", "sfx", 0.3)
+	cfg.set_value("display", "fullscreen", true)
+	if cfg.save(SettingsManager.cfg_path) != OK:
+		fails.append("gagal menulis settings.cfg tes manual")
+	SettingsManager.load_settings()
+	if absf(SettingsManager.get_volume("Music") - 0.4) > 0.001 or absf(SettingsManager.get_volume("SFX") - 0.3) > 0.001:
+		fails.append("load_settings harus membaca volume Music/SFX dari cfg")
+	if absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) - linear_to_db(0.4)) > 0.01:
+		fails.append("load_settings harus menerapkan volume Music ke bus")
+	if absf(AudioServer.get_bus_volume_db(master_idx)) > 0.01:
+		fails.append("load_settings tidak boleh menyentuh Master (field master lama diabaikan)")
+	if not SettingsManager.is_fullscreen():
+		fails.append("load_settings harus membaca fullscreen=true")
+	if DisplayServer.get_name() == "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		fails.append("headless tidak boleh mengubah window jadi fullscreen")
+
+	# cfg hasil save tidak boleh punya field master
+	SettingsManager.set_volume("Music", 0.5)
+	var written := ConfigFile.new()
+	if written.load(SettingsManager.cfg_path) != OK:
+		fails.append("gagal membaca settings.cfg hasil save")
+	elif written.has_section_key("audio", "master"):
+		fails.append("settings.cfg tidak boleh menyimpan volume master")
+
+	# nilai aneh di cfg: pakai default / clamp, tidak crash
+	var bad := ConfigFile.new()
+	bad.set_value("audio", "music", 99.0)
+	bad.set_value("audio", "sfx", "bukan angka")
+	bad.set_value("display", "fullscreen", "ya")
+	bad.save(SettingsManager.cfg_path)
+	SettingsManager.load_settings()
+	if absf(SettingsManager.get_volume("Music") - 1.0) > 0.001:
+		fails.append("volume di luar range harus di-clamp ke 1.0")
+	if absf(SettingsManager.get_volume("SFX") - 0.9) > 0.001:
+		fails.append("tipe salah di cfg harus pakai default SFX")
+	if SettingsManager.is_fullscreen():
+		fails.append("fullscreen non-bool harus dianggap false")
+
+	# reset ke default
+	SettingsManager.reset_defaults()
+	for pair in [["Music", 0.85], ["SFX", 0.9]]:
+		if absf(SettingsManager.get_volume(pair[0]) - float(pair[1])) > 0.001:
+			fails.append("reset_defaults %s harus %.2f, dapat %.2f" % [pair[0], float(pair[1]), SettingsManager.get_volume(pair[0])])
+	if SettingsManager.is_fullscreen():
+		fails.append("reset_defaults harus windowed")
+	for bus_name in ["Music", "SFX"]:
+		if AudioServer.is_bus_mute(AudioServer.get_bus_index(bus_name)):
+			fails.append("reset_defaults tidak boleh mute bus " + bus_name)
+	if absf(AudioServer.get_bus_volume_db(master_idx)) > 0.01:
+		fails.append("reset_defaults harus mengembalikan Master ke 0 dB")
+
+	SettingsManager.delete_settings_file()
+	if FileAccess.file_exists(SettingsManager.cfg_path):
+		fails.append("delete_settings_file harus menghapus file tes")
+
+func _test_menu(fails: Array[String]) -> void:
+	var tree := get_tree()
+	if tree.root.get_node_or_null("MenuUI") == null:
+		fails.append("autoload MenuUI hilang")
+		return
+	if MenuUI.process_mode != Node.PROCESS_MODE_ALWAYS:
+		fails.append("MenuUI harus process_mode ALWAYS supaya bisa dipakai saat pause")
+	for fn in ["open", "close", "open_settings", "open_help", "quit_game", "go_home", "is_open"]:
+		if not MenuUI.has_method(fn):
+			fails.append("MenuUI." + fn + " tidak ada")
+	if MenuUI.is_open():
+		fails.append("MenuUI harus tertutup saat mulai")
+	for label in ["Lanjut", "Pengaturan", "Bantuan", "Simpan [F5]", "Kembali ke Home", "Keluar Game"]:
+		if not MenuUI.has_button(label):
+			fails.append("tombol menu jeda hilang: " + label)
+	for key in ["[WASD]", "[F]", "[B]", "[F5]", "[Esc]", "[Space]"]:
+		if not MenuUI.help_text().contains(key):
+			fails.append("teks bantuan harus menyebut " + key)
+
+	# [Esc] diabaikan saat mancing / UI lain terbuka (biar handler lama yang jalan)
+	GameManager.fishing_active = true
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] saat mancing tidak boleh membuka menu")
+	GameManager.fishing_active = false
+	GameManager.ui_open = true
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] saat ui_open=true tidak boleh membuka menu")
+	GameManager.ui_open = false
+	GameUI.minigame.visible = true
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] saat minigame terbuka tidak boleh membuka menu")
+	GameUI.minigame.visible = false
+	GameUI.bag.open()
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] saat tas terbuka tidak boleh membuka menu")
+	GameUI.bag.close()
+
+	# [Esc] saat senggang: buka menu + pause
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if not MenuUI.is_open():
+		fails.append("[Esc] saat senggang harus membuka menu jeda")
+	if not tree.paused:
+		fails.append("menu jeda harus mem-pause SceneTree")
+	if MenuUI.view != MenuUI.VIEW_PAUSE:
+		fails.append("view awal menu harus pause, dapat '%s'" % MenuUI.view)
+
+	# Panel Pengaturan: hanya Musik & SFX (tanpa Master), slider tersinkron, toggle fullscreen
+	MenuUI.open_settings()
+	if MenuUI.view != MenuUI.VIEW_SETTINGS:
+		fails.append("open_settings harus pindah ke view settings")
+	if MenuUI._volume_values.size() != 2 or MenuUI._volume_values.has("Master"):
+		fails.append("pengaturan harus hanya punya slider Music & SFX (tanpa Master)")
+	if MenuUI.get("_master_slider") != null:
+		fails.append("slider Master harus sudah dihapus")
+	var want_music := roundf(SettingsManager.get_volume("Music") * 100.0)
+	if absf(MenuUI._music_slider.value - want_music) > 0.01:
+		fails.append("slider Music harus sinkron (%.0f vs %.0f)" % [MenuUI._music_slider.value, want_music])
+	MenuUI._music_slider.value = 40.0
+	if absf(SettingsManager.get_volume("Music") - 0.4) > 0.02:
+		fails.append("slider Music harus mengubah volume ke 0.40, dapat %.2f" % SettingsManager.get_volume("Music"))
+	if not (MenuUI._volume_values["Music"] as Label).text.ends_with("%"):
+		fails.append("label persen volume Music harus ada")
+	MenuUI._fullscreen_toggle.button_pressed = true
+	if not SettingsManager.is_fullscreen():
+		fails.append("toggle fullscreen harus update SettingsManager")
+	MenuUI._fullscreen_toggle.button_pressed = false
+	if SettingsManager.is_fullscreen():
+		fails.append("toggle fullscreen balik ke windowed harus update SettingsManager")
+
+	# [Esc] di sub-panel balik ke panel jeda (tidak menutup menu)
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.view != MenuUI.VIEW_PAUSE or not tree.paused:
+		fails.append("[Esc] di pengaturan harus balik ke panel jeda")
+	MenuUI.open_help()
+	if MenuUI.view != MenuUI.VIEW_HELP:
+		fails.append("open_help harus pindah ke view help")
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.view != MenuUI.VIEW_PAUSE:
+		fails.append("[Esc] di bantuan harus balik ke panel jeda")
+
+	# tombol Simpan: simpan + status label
+	SaveManager.save_on_exit = false
+	SaveManager.autosave_enabled = false
+	GameManager.coins = 555
+	MenuUI._buttons["Simpan"].pressed.emit()
+	var saved = _read_save()
+	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 555:
+		fails.append("tombol Simpan harus menyimpan koin terbaru")
+	if MenuUI._status_label.text != SaveManager.MSG_SAVED:
+		fails.append("tombol Simpan harus menampilkan status '%s', dapat '%s'" % [SaveManager.MSG_SAVED, MenuUI._status_label.text])
+
+	# [Esc] di panel jeda: tutup + unpause
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] di panel jeda harus menutup menu dan unpause")
+
+	# buka/tutup via API
+	MenuUI.open()
+	if not MenuUI.is_open() or not tree.paused:
+		fails.append("MenuUI.open() harus membuka + pause")
+	MenuUI.close()
+	if MenuUI.is_open() or tree.paused:
+		fails.append("MenuUI.close() harus menutup + unpause")
+
+	# Keluar: simpan dulu; quit_allowed=false supaya tes tidak ikut keluar
+	SaveManager.delete_save()
+	GameManager.coins = 4321
+	MenuUI.open()
+	MenuUI.quit_allowed = false
+	MenuUI.quit_game()
+	saved = _read_save()
+	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 4321:
+		fails.append("quit_game harus menyimpan state terakhir (koin 4321)")
+	MenuUI.quit_allowed = true
+	MenuUI.close()
+
+	# Kembali ke Home: simpan dulu, tutup menu + unpause; change_scene_allowed=false (tes)
+	SaveManager.delete_save()
+	GameManager.coins = 1234
+	MenuUI.open()
+	MenuUI.change_scene_allowed = false
+	MenuUI.go_home()
+	saved = _read_save()
+	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 1234:
+		fails.append("go_home harus menyimpan state terakhir (koin 1234)")
+	if MenuUI.is_open() or tree.paused:
+		fails.append("go_home harus menutup menu & unpause")
+	MenuUI.change_scene_allowed = true
+
+	# bersihkan state supaya tes berikutnya mulai dari start kit
+	SaveManager.delete_save()
+	SettingsManager.reset_defaults()
+	SettingsManager.delete_settings_file()
+	SaveManager.reset_to_new_game()
+
+func _test_home(fails: Array[String]) -> void:
+	# HomeCamera: pan ping-pong di dalam bounds + clamp
+	var cam = load("res://Scripts/UI/HomeCamera.gd").new()
+	add_child(cam)
+	cam.bounds = Rect2(0, -16, 1104, 608)
+	cam.zoom = Vector2.ONE * cam.ZOOM_LEVEL
+	cam.update_bounds()
+	var pan_a: Vector2 = cam.sample_position(0.0)
+	var pan_b: Vector2 = cam.sample_position(cam.TRAVEL_SECONDS)
+	if pan_a.distance_to(pan_b) < 10.0:
+		fails.append("HomeCamera harus pan cukup jauh (A ke B)")
+	for i in range(0, 17):
+		var t: float = cam.TRAVEL_SECONDS * 2.0 * float(i) / 16.0
+		var p: Vector2 = cam.sample_position(t)
+		if not cam.bounds.has_point(p):
+			fails.append("sample_position(%.1f) di luar bounds: %s" % [t, str(p)])
+	var pan_back: Vector2 = cam.sample_position(cam.TRAVEL_SECONDS * 2.0)
+	if pan_back.distance_to(pan_a) > 0.5:
+		fails.append("sample_position harus ping-pong (2x TRAVEL_SECONDS balik ke A)")
+	if not cam.bounds.has_point(cam.clamp_inside(Vector2(-99999, -99999))):
+		fails.append("clamp_inside harus menahan kamera di dalam map")
+	if not cam.bounds.has_point(cam.clamp_inside(Vector2(99999, 99999))):
+		fails.append("clamp_inside (atas) harus menahan kamera di dalam map")
+	cam.free()
+
+	# HomeScreen tanpa background (tes cepat, tidak instantiate map)
+	var packed := load("res://Scenes/UI/HomeScreen.tscn") as PackedScene
+	if packed == null:
+		fails.append("HomeScreen.tscn harus bisa di-load")
+		return
+	var home = packed.instantiate()
+	home.build_background = false
+	home.change_scene_allowed = false
+	home.quit_allowed = false
+	add_child(home)
+	if not MenuUI.home_mode:
+		fails.append("Home harus menyalakan MenuUI.home_mode")
+	if GameUI.hud.visible:
+		fails.append("HUD harus disembunyikan di Home")
+	for label in ["Lanjut", "Mulai Baru", "Pengaturan", "Bantuan", "Keluar"]:
+		if not home.has_button(label):
+			fails.append("tombol Home hilang: " + label)
+
+	# tanpa progress: Lanjut nonaktif
+	SaveManager.delete_save()
+	SaveManager.has_progress = false
+	home._refresh_save_info()
+	if not (home._buttons["Lanjut"] as Button).disabled:
+		fails.append("Lanjut harus nonaktif kalau belum ada progress")
+	# ada progress: Lanjut aktif + info koin
+	GameManager.coins = 777
+	SaveManager.save_game(false)
+	home._refresh_save_info()
+	if (home._buttons["Lanjut"] as Button).disabled:
+		fails.append("Lanjut harus aktif kalau sudah ada progress")
+	if not home._save_info.text.contains("777"):
+		fails.append("info save di Home harus menampilkan koin terbaru")
+
+	# [Esc] di Home tidak boleh membuka menu jeda
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.is_open() or get_tree().paused:
+		fails.append("[Esc] di Home tidak boleh membuka menu jeda")
+
+	# Pengaturan & Bantuan dari Home: buka lewat MenuUI, Esc menutup tanpa pause
+	(home._buttons["Pengaturan"] as Button).pressed.emit()
+	if MenuUI.view != MenuUI.VIEW_SETTINGS:
+		fails.append("tombol Pengaturan Home harus membuka panel pengaturan")
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.view != MenuUI.VIEW_NONE:
+		fails.append("[Esc] di pengaturan Home harus menutup panel")
+	(home._buttons["Bantuan"] as Button).pressed.emit()
+	if MenuUI.view != MenuUI.VIEW_HELP:
+		fails.append("tombol Bantuan Home harus membuka panel bantuan")
+	MenuUI._unhandled_input(_press("cancel_fishing"))
+	if MenuUI.view != MenuUI.VIEW_NONE or get_tree().paused:
+		fails.append("[Esc] di bantuan Home harus menutup panel tanpa pause")
+
+	# Mulai Baru: baru reset setelah konfirmasi
+	GameManager.coins = 999
+	home._buttons["Mulai Baru"].pressed.emit()
+	if GameManager.coins != 999:
+		fails.append("Mulai Baru tidak boleh reset sebelum konfirmasi")
+	home._on_new_game_confirmed()
+	if GameManager.coins != GameManager.START_COINS:
+		fails.append("Mulai Baru (konfirmasi) harus reset koin ke %d, dapat %d" % [GameManager.START_COINS, GameManager.coins])
+	if not SaveManager.has_progress:
+		fails.append("setelah Mulai Baru, progress harus dianggap ada")
+	if _read_save() == null:
+		fails.append("Mulai Baru harus menulis save baru")
+
+	# Lanjut: tidak reset state
+	GameManager.coins = 321
+	home._buttons["Lanjut"].pressed.emit()
+	if GameManager.coins != 321:
+		fails.append("Lanjut tidak boleh mereset state")
+
+	# Keluar dari Home: simpan, tidak benar-benar quit
+	GameManager.coins = 654
+	home.quit_game()
+	var saved = _read_save()
+	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 654:
+		fails.append("Keluar dari Home harus menyimpan state terakhir (koin 654)")
+
+	# HUD & flag pulih saat Home ditutup
+	home.free()
+	if not GameUI.hud.visible:
+		fails.append("HUD harus pulih setelah Home ditutup")
+	if MenuUI.home_mode:
+		fails.append("MenuUI.home_mode harus false setelah Home ditutup")
+
+	# Home versi asli: background map terpasang, Player dibuang, kamera di dalam map
+	var home_bg = packed.instantiate()
+	home_bg.change_scene_allowed = false
+	home_bg.quit_allowed = false
+	add_child(home_bg)
+	if home_bg._world == null:
+		fails.append("Home harus memasang background map")
+	else:
+		if home_bg._world.get_node_or_null("Player") != null:
+			fails.append("Player harus dibuang dari background Home")
+		if home_bg._camera == null:
+			fails.append("Home harus punya HomeCamera")
+		else:
+			if home_bg._camera.bounds.size.x <= 0.0 or home_bg._camera.bounds.size.y <= 0.0:
+				fails.append("HomeCamera harus dapat bounds dari map")
+			elif not home_bg._camera.bounds.has_point(home_bg._camera.position):
+				fails.append("HomeCamera harus mulai di dalam bounds map (%s)" % str(home_bg._camera.position))
+	home_bg.free()
+	if not GameUI.hud.visible or MenuUI.home_mode:
+		fails.append("Home background harus memulihkan HUD & home_mode saat ditutup")
+
+	# bersihkan state
+	SaveManager.delete_save()
+	SaveManager.has_progress = false
+	SaveManager.reset_to_new_game()
 
 func _test_footsteps(fails: Array[String]) -> void:
 	var mon = SFX.get_node_or_null("FootstepMonitor")
@@ -1220,11 +1621,40 @@ func _run_interactive() -> void:
 	pl.free()
 	zone.queue_free()
 	await tree.process_frame
+
+	# layout menu jeda: panel muat di layar untuk semua view, tombol punya ukuran
+	MenuUI.open()
+	await tree.process_frame
+	if not MenuUI.is_open() or not tree.paused:
+		fails.append("menu jeda harus bisa dibuka saat idle")
+	if not SFX.is_world_playing():
+		fails.append("BGM world harus tetap jalan saat menu jeda (SFX process_mode ALWAYS)")
+	_check_menu_panel(fails, vp_size, MenuUI.VIEW_PAUSE)
+	for b in MenuUI._buttons.values():
+		if (b as Button).size.x <= 0.0 or (b as Button).size.y <= 0.0:
+			fails.append("tombol menu '%s' harus punya ukuran" % (b as Button).text)
+	MenuUI.open_settings()
+	await tree.process_frame
+	_check_menu_panel(fails, vp_size, MenuUI.VIEW_SETTINGS)
+	MenuUI.open_help()
+	await tree.process_frame
+	_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP)
+	MenuUI.close()
+	if MenuUI.is_open() or tree.paused:
+		fails.append("menu jeda harus tertutup & unpause setelah layout check")
+
 	# bersihkan sisa file tes save (save pemain asli tidak pernah tersentuh)
 	SaveManager.save_on_exit = false
 	SaveManager.autosave_enabled = false
 	SaveManager.delete_save()
 	_finish(fails)
+
+func _check_menu_panel(fails: Array[String], vp_size: Vector2, view_name: String) -> void:
+	var psize: Vector2 = MenuUI._panel.size
+	if psize.x <= 0.0 or psize.y <= 0.0:
+		fails.append("panel menu %s harus punya ukuran, dapat %s" % [view_name, str(psize)])
+	elif psize.x > vp_size.x or psize.y > vp_size.y:
+		fails.append("panel menu %s tidak boleh melebihi layar (%s vs %s)" % [view_name, str(psize), str(vp_size)])
 
 func _finish(fails: Array) -> void:
 	# Hentikan audio lalu beri 1 frame + 0,1 dtk supaya audio thread melepas playback sebelum quit.
