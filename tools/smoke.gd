@@ -159,8 +159,148 @@ func _ready() -> void:
 		if not InputMap.has_action(a):
 			fails.append("input action hilang: " + a)
 
+	# audio: tabel track + file asli di Assets/Audios/ + overlay BGM
+	for k in ["cast", "splash", "bite", "reel", "catch", "catch_junk", "escape", "ui", "coin", "step",
+			"bgm_world", "bgm_shop", "bgm_minigame", "vo_shop_hello", "vo_shop_buy", "vo_shop_sell", "vo_shop_bye"]:
+		if not SFX.TRACKS.has(k):
+			fails.append("SFX track hilang: " + k)
+	for k in ["cast", "splash", "bite", "reel", "catch", "catch_junk", "escape", "ui", "coin", "step",
+			"bgm_world", "bgm_minigame", "vo_shop_hello", "vo_shop_buy", "vo_shop_sell", "vo_shop_bye"]:
+		if not SFX.has_sound(k):
+			fails.append("file audio tidak ditemukan untuk key: " + k)
+	SFX.play("bite")
+	if SFX.last_played != "bite":
+		fails.append("last_played harus mencatat key terakhir")
+	SFX.play("key_ngawur")
+	if SFX.last_played != "bite":
+		fails.append("play key tak dikenal tidak boleh mengubah last_played")
+	# pitch opsional: play(..., pitch) mengeset pitch_scale, panggilan default balik 1.0
+	SFX.play("step", 0.0, -1.0, 1.25)
+	if absf((SFX._players["step"] as AudioStreamPlayer).pitch_scale - 1.25) > 0.001:
+		fails.append("play dengan pitch harus set pitch_scale, dapat %.3f" % (SFX._players["step"] as AudioStreamPlayer).pitch_scale)
+	SFX.play("step")
+	if absf((SFX._players["step"] as AudioStreamPlayer).pitch_scale - 1.0) > 0.001:
+		fails.append("play default harus reset pitch_scale ke 1.0")
+	_test_footsteps(fails)
+	SFX.bgm_overlay("bgm_shop")
+	if SFX.overlay_key != "":
+		fails.append("bgm_overlay tanpa file harus no-op")
+	SFX.bgm_overlay("bgm_minigame")
+	if SFX.overlay_key != "bgm_minigame":
+		fails.append("bgm_overlay minigame harus aktif")
+	var mgs = SFX.stream_for("bgm_minigame")
+	if mgs == null or mgs.get_length() < 1.0:
+		fails.append("BGM minigame harus ter-load dengan durasi > 1 dtk")
+	if not SFX.is_looping("bgm_minigame"):
+		fails.append("BGM minigame harus di-loop penuh")
+	if mgs is AudioStreamWAV:
+		if mgs.loop_end <= 0 or mgs.loop_begin != 0:
+			fails.append("BGM minigame loop range harus 0..panjang file (dapat %d..%d)" % [mgs.loop_begin, mgs.loop_end])
+	# BGM world: file ada, loop, mulai diputar, volume = base + gain track
+	var wbg = SFX.stream_for("bgm_world")
+	if wbg == null or wbg.get_length() < 5.0:
+		fails.append("BGM world harus ter-load dengan durasi > 5 dtk")
+	if not SFX.is_looping("bgm_world"):
+		fails.append("BGM world harus di-loop")
+	if wbg is AudioStreamOggVorbis and not wbg.loop:
+		fails.append("BGM world OGG harus loop = true")
+	if wbg is AudioStreamWAV and (wbg.loop_begin <= 0 or wbg.loop_end <= wbg.loop_begin):
+		fails.append("BGM world loop range harus dipotong (dapat %d..%d)" % [wbg.loop_begin, wbg.loop_end])
+	if not SFX.is_world_playing():
+		fails.append("BGM world harus mulai diputar saat SFX siap")
+	var want_world_db := SFX.BGM_BASE_DB + float(SFX.TRACKS["bgm_world"].get("gain_db", 0.0))
+	if absf(SFX._world.volume_db - want_world_db) > 0.01:
+		fails.append("BGM world harus di %.2f dB (base + gain), dapat %.2f" % [want_world_db, SFX._world.volume_db])
+	SFX.clear_bgm_overlay()
+	if SFX.overlay_key != "":
+		fails.append("clear_bgm_overlay harus mengosongkan overlay")
+
 	# --- bagian interaktif: butuh node masuk tree, jadi deferred ---
 	_run_interactive.call_deferred()
+
+func _test_footsteps(fails: Array[String]) -> void:
+	var mon = SFX.get_node_or_null("FootstepMonitor")
+	if mon == null:
+		fails.append("FootstepMonitor node hilang dari SFX")
+		return
+	# sprite palsu: animasi walk_left (4 frame), walk_front (2 frame), fishing_left (1 frame)
+	var frames := SpriteFrames.new()
+	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	var tex := ImageTexture.create_from_image(img)
+	for a in ["walk_left", "walk_front", "fishing_left"]:
+		frames.add_animation(a)
+		frames.set_animation_speed(a, 5.0)
+		frames.set_animation_loop(a, true)
+	for i in 4:
+		frames.add_frame("walk_left", tex, 1.0)
+	for i in 2:
+		frames.add_frame("walk_front", tex, 1.0)
+	frames.add_frame("fishing_left", tex, 1.0)
+	var spr := AnimatedSprite2D.new()
+	spr.sprite_frames = frames
+
+	var prev_processing: bool = mon.is_processing()
+	mon.set_process(false)
+	mon._sprite = spr
+	mon._last_step_ms = -1000000
+	spr.play("walk_left")
+	spr.frame = 1
+	SFX.last_played = "bite"
+	mon.poll()
+	if SFX.last_played != "bite":
+		fails.append("frame non-tapakan walk_left (1) tidak boleh memicu langkah")
+	mon._last_step_ms = -1000000
+	spr.frame = 2
+	mon.poll()
+	if SFX.last_played != "step":
+		fails.append("walk_left frame 2 harus memicu SFX step, dapat '%s'" % SFX.last_played)
+	SFX.last_played = "bite"
+	spr.frame = 3
+	mon.poll()
+	if SFX.last_played != "bite":
+		fails.append("walk_left frame 3 tidak boleh memicu langkah")
+	# sprite berhenti (idle) = tidak bunyi
+	spr.stop()
+	SFX.last_played = "bite"
+	mon.poll()
+	if SFX.last_played != "bite":
+		fails.append("sprite berhenti tidak boleh memicu langkah")
+	# walk_front: frame 0 saja (2 frame @5fps -> 1 langkah per 0,4 dtk)
+	spr.play("walk_front")
+	spr.frame = 0
+	mon._last_step_ms = -1000000
+	mon.poll()
+	if SFX.last_played != "step":
+		fails.append("walk_front frame 0 harus memicu SFX step")
+	SFX.last_played = "bite"
+	spr.frame = 1
+	mon.poll()
+	if SFX.last_played != "bite":
+		fails.append("walk_front frame 1 tidak boleh memicu langkah (frame 0 saja)")
+	# animasi mancing tidak boleh memicu langkah
+	spr.stop()
+	mon.poll()
+	spr.play("fishing_left")
+	spr.frame = 0
+	mon._last_step_ms = -1000000
+	SFX.last_played = "bite"
+	mon.poll()
+	if SFX.last_played != "bite":
+		fails.append("animasi fishing_* tidak boleh memicu langkah")
+	# min gap 150 ms menahan langkah dobel (belok arah / reset animasi)
+	spr.stop()
+	mon.poll()
+	spr.play("walk_left")
+	spr.frame = 0
+	mon._last_step_ms = Time.get_ticks_msec()
+	SFX.last_played = "bite"
+	mon.poll()
+	if SFX.last_played != "bite":
+		fails.append("min gap 150 ms harus menahan langkah dobel")
+	mon._sprite = null
+	mon.set_process(prev_processing)
+	spr.free()
 
 func _test_fishing_machine(fails: Array[String]) -> void:
 	var fs := load("res://Scripts/Fishing/FishingMachine.gd")
@@ -168,6 +308,8 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 	var ok_start: bool = m.start_fishing("map_1")
 	if not ok_start or m.state != m.State.CAST_IDLE:
 		fails.append("start_fishing harus CAST_IDLE")
+	if SFX.last_played != "cast":
+		fails.append("start_fishing harus memutar SFX cast, dapat '%s'" % SFX.last_played)
 	if not GameManager.fishing_active:
 		fails.append("start_fishing harus set fishing_active")
 	if m._timer < m.CAST_WAIT_MIN or m._timer > m.CAST_WAIT_MAX:
@@ -197,12 +339,16 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 	m._process(0.1)
 	if m.state != m.State.NIBBLE_WARNING:
 		fails.append("timer cast harus masuk NIBBLE_WARNING")
+	if SFX.last_played != "bite":
+		fails.append("ikan menggigit harus memutar SFX bite, dapat '%s'" % SFX.last_played)
 	if _bait_qty("bait_worm") != 3:
 		fails.append("umpan tidak boleh dipotong saat NIBBLE")
 	if not m.on_interact():
 		fails.append("F saat NIBBLE harus hook")
 	if m.state != m.State.STRIKE_MINIGAME:
 		fails.append("F saat NIBBLE harus masuk STRIKE_MINIGAME")
+	if SFX.last_played != "reel":
+		fails.append("hook harus memutar SFX reel, dapat '%s'" % SFX.last_played)
 	if not GameUI.minigame.visible:
 		fails.append("minigame UI harus otomatis muncul saat timer habis")
 	if _bait_qty("bait_worm") != 2:
@@ -214,6 +360,23 @@ func _test_fishing_machine(fails: Array[String]) -> void:
 		fails.append("cancel_fishing harus menutup minigame UI")
 	if _bait_qty("bait_worm") != 2:
 		fails.append("umpan yang sudah dipotong saat minigame tidak dikembalikan")
+	# telat tekan F saat gigitan: ikan lepas + SFX escape, umpan tidak terpotong
+	if not m.start_fishing("map_1"):
+		fails.append("start_fishing ke-3 gagal")
+	m._timer = 0.0
+	m._process(0.1)
+	if m.state != m.State.NIBBLE_WARNING:
+		fails.append("timer cast ke-3 harus masuk NIBBLE_WARNING")
+	m._timer = 0.0
+	m._process(0.1)
+	if m.state != m.State.IDLE:
+		fails.append("telat tekan F harus kembali IDLE")
+	if SFX.last_played != "escape":
+		fails.append("ikan lepas karena telat F harus memutar SFX escape, dapat '%s'" % SFX.last_played)
+	if _bait_qty("bait_worm") != 2:
+		fails.append("ikan lepas saat gigitan tidak boleh memotong umpan")
+	if GameUI.minigame.visible:
+		fails.append("ikan lepas saat gigitan tidak boleh membuka minigame")
 	# map terkunci tidak bisa dipakai mancing
 	if m.start_fishing("map_3"):
 		fails.append("start_fishing di map terkunci harus gagal")
@@ -391,6 +554,10 @@ func _run_interactive() -> void:
 	var player_scn = load("res://Scenes/Entities/Player.tscn")
 	var pl = player_scn.instantiate()
 	tree.root.add_child(pl)
+	if SFX._footsteps == null:
+		fails.append("FootstepMonitor harus dibuat SFX")
+	elif SFX._footsteps._find_sprite() == null:
+		fails.append("FootstepMonitor harus menemukan AnimatedSprite2D pemain lewat group player")
 	if pl.get_node_or_null("FishingMachine") == null:
 		fails.append("FishingMachine anak Player hilang")
 	if pl.get_node_or_null("InteractArea") == null:
@@ -497,13 +664,22 @@ func _run_interactive() -> void:
 			fails.append("baris beli harus memuat %s" % need)
 	if buy_ids.has("rod_basic"):
 		fails.append("rod_basic yang sudah dimiliki tidak boleh tampil di daftar beli")
-	# shortcut keyboard: [Q]/[R] pindah tab, panah atas/bawah pilih item
+	# shortcut keyboard: [Q]/[R] pindah tab (dengan SFX ui), panah atas/bawah pilih item
 	gui.shop._unhandled_input(_press("shop_tab_sell"))
 	if gui.shop._tab != "sell":
 		fails.append("shortcut R harus pindah ke tab Jual, tab sekarang '%s'" % gui.shop._tab)
+	if SFX.last_played != "ui":
+		fails.append("pindah tab [R] harus memutar SFX ui, dapat '%s'" % SFX.last_played)
 	gui.shop._unhandled_input(_press("shop_tab_buy"))
 	if gui.shop._tab != "buy":
 		fails.append("shortcut Q harus pindah ke tab Beli, tab sekarang '%s'" % gui.shop._tab)
+	if SFX.last_played != "ui":
+		fails.append("pindah tab [Q] harus memutar SFX ui, dapat '%s'" % SFX.last_played)
+	# tekan Q saat sudah di tab Beli: tidak pindah tab = tidak ada suara
+	SFX.play("bite")
+	gui.shop._unhandled_input(_press("shop_tab_buy"))
+	if SFX.last_played != "bite":
+		fails.append("tekan [Q] di tab yang sama tidak boleh memutar SFX, dapat '%s'" % SFX.last_played)
 	if gui.shop._sel_id != "bait_bobber":
 		fails.append("baris pertama Beli harus terpilih otomatis, dapat '%s'" % gui.shop._sel_id)
 	gui.shop._unhandled_input(_press("move_down"))
@@ -602,22 +778,32 @@ func _run_interactive() -> void:
 		fails.append("beli rod_pro harus masuk tas & otomatis jadi rod aktif")
 	if gui.shop._is_listed("buy", "rod_pro"):
 		fails.append("rod_pro yang sudah dimiliki harus hilang dari daftar beli")
-	# Esc menutup toko
+	# Esc menutup toko (tick ui + VO penutup, overlay BGM bersih)
 	gui._unhandled_input(_press("cancel_fishing"))
 	if gui.shop_visible():
 		fails.append("Esc harus menutup toko")
-	# buka lagi = default lagi; F (interact) juga menutup toko
+	if SFX.last_played != "vo_shop_bye":
+		fails.append("tutup toko harus memutar VO vo_shop_bye, dapat '%s'" % SFX.last_played)
+	if SFX.overlay_key != "":
+		fails.append("overlay BGM toko harus bersih setelah toko ditutup")
+	# buka lagi = default lagi; F (interact) juga menutup toko + VO penutup
 	gui.open_shop(sz)
 	if gui.shop._dialogue_label.text != "welcomeeee!!":
 		fails.append("buka toko lagi harus mulai dari dialog default")
 	pl._unhandled_input(_press("interact"))
 	if gui.shop_visible():
 		fails.append("F harus menutup toko")
+	if SFX.last_played != "vo_shop_bye":
+		fails.append("tutup toko dengan F harus memutar VO vo_shop_bye, dapat '%s'" % SFX.last_played)
 	if sz.random_line("buy") == "" or sz.random_line("sell") == "":
 		fails.append("ShopZone harus punya dialog beli/jual")
 	if not sz.has_method("random_line"):
 		fails.append("ShopZone.random_line hilang")
+	# close() saat toko sudah tertutup = tidak memutar suara apa pun
+	SFX.play("bite")
 	gui.shop.close()
+	if SFX.last_played != "bite":
+		fails.append("close() saat toko tidak visible tidak boleh memutar SFX, dapat '%s'" % SFX.last_played)
 	sz.free()
 	# siapkan lagi rod + umpan untuk tes mancing berikutnya
 	GameManager.bag.clear()
@@ -702,6 +888,24 @@ func _run_interactive() -> void:
 	if mg2._fish_target < 8.0 or mg2._fish_target > mg2.TRACK_H - 8.0:
 		fails.append("target ikan harus di dalam track 8..%d, dapat %.1f" % [int(mg2.TRACK_H - 8.0), mg2._fish_target])
 	mg2.force_close()
+
+	# audio: BGM overlay minigame + SFX hasil (Can vs ikan) + kalah
+	mg2.open("trash_can")
+	if SFX.overlay_key != "bgm_minigame":
+		fails.append("minigame harus memutar BGM overlay minigame")
+	mg2._end(true)
+	if SFX.last_played != "catch_junk":
+		fails.append("dapat Can harus memutar SFX catch_junk, dapat '%s'" % SFX.last_played)
+	if SFX.overlay_key != "":
+		fails.append("BGM overlay harus berhenti saat minigame selesai")
+	mg2.open("fish_waderes")
+	mg2._end(true)
+	if SFX.last_played != "catch":
+		fails.append("dapat ikan biasa harus memutar SFX catch, dapat '%s'" % SFX.last_played)
+	mg2.open("fish_waderes")
+	mg2._end(false)
+	if SFX.last_played != "escape":
+		fails.append("kalah minigame harus memutar SFX escape, dapat '%s'" % SFX.last_played)
 
 	# minigame: bar mulai 100, dipertahankan; timer habis atau bar 0 -> kalah
 	mg2.open("fish_waderes")
@@ -815,6 +1019,10 @@ func _run_interactive() -> void:
 	_finish(fails)
 
 func _finish(fails: Array) -> void:
+	# Hentikan audio lalu beri 1 frame + 0,1 dtk supaya audio thread melepas playback sebelum quit.
+	SFX.stop_all()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 	if fails.is_empty():
 		print("SMOKE PASS")
 		get_tree().quit(0)

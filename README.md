@@ -61,13 +61,14 @@ godot --headless --path . res://tools/validate_map.tscn
 
 ```text
 res://
-  Assets/             # Sprites, tilemaps, (font/audio menyusul)
+  Assets/             # Sprites, tilemaps, Audios (SFX, BGM, VO toko)
   Scene/Map/          # map_main.tscn (satu peta berisi semua area)
   Scenes/
     Entities/         # Player.tscn
     UI/               # GameUI.tscn (autoload)
   Scripts/
     Autoload/         # SignalBus, DataManager, GameManager, SFX
+    Audio/            # FootstepMonitor (SFX langkah, tanpa menyentuh Player)
     Fishing/          # FishingMachine (state machine memancing)
     Player/           # Player, CameraZoom
     UI/               # HUD, GameUI, BagUI, ShopUI, MinigameUI, CatchPopup
@@ -82,12 +83,34 @@ res://
 | `SignalBus` | Global event bus |
 | `DataManager` | Data ikan, umpan, pancingan, peta, loot table |
 | `GameManager` | State global game (koin, tas, umpan aktif, unlock map) |
-| `SFX` | Audio manager (otomatis load `Assets/Audio/`) |
+| `SFX` | Audio manager: `SFX.play("key")` (tabel `TRACKS`), BGM overlay `bgm_overlay()` / `clear_bgm_overlay()` — file di `Assets/Audios/`, belum ada = silent |
 | `GameUI` | UI layer overlay |
 
 ## Status
 
-Fitur inti sudah jalan: gerakan, 3 area mancing + loket unlock, lempar pancing lalu minigame muncul otomatis (2-3 detik, bisa dibatalkan `Esc`), minigame, tas 15 slot, HUD 2 slot (pancingan otomatis + umpan aktif opsional), toko (2 tab Beli/Jual + list scroll + panel detail + stepper jumlah + dialog reaktif), UI tas gaya Stardew (profil kiri + grid 5×3 + detail item + Buang 1), HUD koin berikon, ekonomi koin + start kit (50 koin, 10 Bobber), dan unlock area berbayar. Belum ada: file audio (game masih silent), font pixel custom, save/load, dan penyempurnaan HUD/art final.
+Fitur inti sudah jalan: gerakan, 3 area mancing + loket unlock, lempar pancing (SFX `cast` → `splash` → `bite` → `reel`) lalu minigame, minigame, tas 15 slot, HUD 2 slot (pancingan otomatis + umpan aktif opsional), toko (2 tab Beli/Jual + list scroll + panel detail + stepper jumlah + dialog reaktif + VO), UI tas gaya Stardew (profil kiri + grid 5×3 + detail item + Buang 1), HUD koin berikon, ekonomi koin + start kit (50 koin, 10 Bobber), unlock area berbayar, dan **audio**: 9 SFX (`cast`, `splash`, `bite`, `reel`, `catch`, `catch_junk`, `escape`, `ui`, `coin`), langkah kaki (`step` — `sfx_walk.wav` lewat `FootstepMonitor`, ngikut frame tapakan sprite tanpa menyentuh `Player.gd`/`Player.tscn`), VO toko (`shop_welcome`/`shop_buy`/`shop_sell`/`shop_comeback`), BGM world (`bgm_world.ogg`, 125 dtk, loop penuh termasuk saat di toko) + overlay BGM minigame (`bgm_fishing_memento`). Belum ada: BGM toko terpisah (opsional), font pixel custom, save/load, dan penyempurnaan HUD/art final.
+
+### Audio (`Assets/Audios/`)
+
+Semua level & offset diatur di `SFX.TRACKS` (`Scripts/Autoload/SFX.gd`), jadi tidak perlu ubah kode untuk mengganti file — cukup timpa dengan nama yang sama lalu `godot --headless --path . --import`.
+
+| Key | File | Kapan |
+| :--- | :--- | :--- |
+| `cast` | `sfx_fishing_rod_cast.wav` | lempar pancing |
+| `splash` | `sfx_splash.wav` | bobber mendarat (±0,6 dtk setelah cast) |
+| `bite` | `sfx_bite.wav` | ikan menggigit / tanda `!` |
+| `reel` | `sfx_reel.wav` | hook berhasil, minigame mulai |
+| `catch` | `sfx_catch.wav` | menang minigame (ikan biasa) |
+| `catch_junk` | `sfx_catch_junk.wav` | menang minigame (Can/rarity Trash) |
+| `escape` | `sfx_escape.wav` | kalah minigame / telat `[F]` saat gigitan (ikan lepas) |
+| `ui` | `sfx_ui.wav` | buka/tutup/pilih UI, pasang umpan |
+| `coin` | `sfx_coin.wav` | beli, jual, buka area |
+| `step` | `sfx_walk.wav` | langkah kaki (ngikut frame tapakan sprite lewat `FootstepMonitor`; 1 file + pitch/volume acak) |
+| `vo_shop_hello/buy/sell` | `shop_welcome.wav`, `shop_buy.wav`, `shop_sell.wav` | dialog toko berubah (anti-spam) |
+| `vo_shop_bye` | `shop_comeback.wav` | toko ditutup (VO toko yang masih jalan dipotong) |
+| `bgm_minigame` | `bgm_fishing_memento.ogg` | BGM selama minigame (loop, duck world) |
+| `bgm_world` | `bgm_world.ogg` | BGM utama world + toko, loop penuh (125 dtk; jalan terus, tidak restart saat buka toko) |
+| `bgm_shop` | `bgm_shop.ogg` | opsional; kalau file ada, jadi overlay BGM khusus toko (sekarang no-op) |
 
 Lihat `game_guide.md` untuk spesifikasi lengkap.
 
