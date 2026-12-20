@@ -20,7 +20,7 @@ const TRACKS := {
 	"escape": {"file": "sfx_escape.wav", "gain_db": -2.5, "start": 0.0},
 	"ui": {"file": "sfx_ui.wav", "gain_db": 11.7, "start": 0.0},
 	"coin": {"file": "sfx_coin.wav", "gain_db": 13.2, "start": 0.0},
-	"step": {"file": "sfx_walk.wav", "gain_db": -13.5, "start": 0.06},
+	"step": {"file": "sfx_walk.wav", "gain_db": -4.0, "start": 0.06},
 	# --- BGM: world dipakai juga di toko (toko tetap lagu world, tanpa overlay) ---
 	"bgm_world": {"file": "bgm_world.ogg", "gain_db": -2.0, "start": 0.0, "loop": true},
 	"bgm_shop": {"file": "bgm_shop.ogg", "gain_db": 0.0, "start": 0.0, "loop": true},

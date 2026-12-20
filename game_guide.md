@@ -228,10 +228,10 @@ Semua aset visual saat ini masih **placeholder** (kotak/label berwarna + shape b
 | 6 | Bar hijau minigame: ColorRect polos | `Scripts/UI/MinigameUI.gd` → `_ready()` (`_bar`) | Ganti `color`, atau pakai `StyleBoxFlat`/texture strip |
 | 7 | Warna rarity (kuning=Legendary, dst) | `Scripts/Autoload/DataManager.gd` → `const RARITY_COLOR` | Ubah `Color(...)` per rarity, atau ganti pemakaian warna dengan ikon rarity di file #4 |
 | 8 | Font bawaan Godot | `project.godot` → `gui/theme/custom_font` | Drop `.ttf` di `Assets/Fonts/`, set sebagai default font di Project Settings → GUI → Theme |
-| 9 | ~~Audio belum ada~~ **SUDAH ADA (Revisi 10–12)** — 10 SFX (termasuk langkah kaki) + VO toko + BGM world/minigame di `Assets/Audios/` | `Scripts/Autoload/SFX.gd` → `const TRACKS` (path, `gain_db`, `start`, `loop`) | Ganti file dengan nama sama (daftar di bawah) atau ubah `TRACKS` kalau nama beda. File belum ada = silent tanpa error |
+| 9 | ~~Audio belum ada~~ **SUDAH ADA (Revisi 10–13)** — 10 SFX (termasuk langkah kaki) + VO toko + BGM world/minigame di `Assets/Audios/` | `Scripts/Autoload/SFX.gd` → `const TRACKS` (path, `gain_db`, `start`, `loop`) | Ganti file dengan nama sama (daftar di bawah) atau ubah `TRACKS` kalau nama beda. File belum ada = silent tanpa error |
 | 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Uji cepat saja. **Main scene = `Scene/Map/map_main.tscn`** (sudah diset di `project.godot`) |
 
-### Audio (`Assets/Audios/`, Revisi 10–12)
+### Audio (`Assets/Audios/`, Revisi 10–13)
 Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SFX.gd`). `gain_db` mengkompensasi level file supaya terdengar rata; `start` melewati senyap di awal file; `play(key)` memutar `volume_db = gain_db + offset`.
 
 | Key | File | Diputar saat | gain | start |
@@ -245,7 +245,7 @@ Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SF
 | `escape` | `sfx_escape.wav` | kalah minigame (bar 0 / waktu habis) atau telat tekan `[F]` saat gigitan (ikan lepas) | -2,5 dB | 0 |
 | `ui` | `sfx_ui.wav` | buka/tutup tas & toko, pilih, pasang umpan | +11,7 dB | 0 |
 | `coin` | `sfx_coin.wav` | beli, jual, buka area | +13,2 dB | 0 |
-| `step` | `sfx_walk.wav` | langkah kaki (`FootstepMonitor`, ngikut frame tapakan sprite) | -13,5 dB | 0,06 s |
+| `step` | `sfx_walk.wav` | langkah kaki (`FootstepMonitor`, ngikut frame tapakan sprite) | -4,0 dB | 0,06 s |
 | `vo_shop_hello` | `shop_welcome.wav` | dialog toko kembali ke default (anti-spam) | +1,9 dB | 0,05 s |
 | `vo_shop_buy` | `shop_buy.wav` | dialog saat beli berhasil | +7,2 dB | 0,16 s |
 | `vo_shop_sell` | `shop_sell.wav` | dialog saat jual berhasil | +6,6 dB | 0,11 s |
@@ -255,7 +255,7 @@ Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SF
 | `bgm_shop` | `bgm_shop.ogg` | opsional: overlay BGM khusus toko kalau file ditambahkan (sekarang no-op = toko tetap lagu world) | 0 dB | loop |
 
 - **Volume BGM:** `_world` main di `BGM_BASE_DB + gain_db` = **-10 dB** (base -8, `bgm_world` -2 karena peak file ±0 dBFS); overlay minigame fade-in ke -8 + (-2) = **-10 dB** juga, jadi world ↔ minigame seimbang. World diredam ke -20 dB saat overlay main (posisi lagu lanjut, tidak di-stop), lalu balik -10 dB saat overlay selesai.
-- **Footstep / langkah kaki (Revisi 12):** `Scripts/Audio/FootstepMonitor.gd` (child dari autoload `SFX`) mencari pemain lewat group `player` lalu `AnimatedSprite2D`, polling tiap frame. Bunyi hanya saat animasi `walk_*` memutar frame tapakan: `walk_left`/`walk_right` frame **0 & 2**, `walk_front`/`walk_back` frame **0** (2 frame @5fps) → tempo 0,4 dtk di semua arah. Langkah pertama langsung bunyi saat mulai jalan; ganti arah tidak dobel (min gap 150 ms); idle, UI terbuka, dan animasi `fishing_*` otomatis diam. Variasi dari 1 file `sfx_walk.wav` (stereo 44,1 kHz, 0,548 dtk, 95 KB, peak -0,49 dBFS, dua transien tapakan 0,095 & 0,21 dtk = heel–toe dalam satu langkah; `start` 0,06 dtk, `gain_db` -13,5 dB → peak output ±-14 dBFS) + pitch acak 0,94–1,06 + volume -1,5..+0,5 dB lewat parameter `pitch` baru di `SFX.play(key, vol_db, from_position, pitch)`. **`Player.gd`/`Player.tscn` tidak disentuh** — sinkronisasi murni dari layer audio.
+- **Footstep / langkah kaki (Revisi 12–13):** `Scripts/Audio/FootstepMonitor.gd` (child dari autoload `SFX`) mencari pemain lewat group `player` lalu `AnimatedSprite2D`, polling tiap frame. Bunyi hanya saat animasi `walk_*` memutar frame tapakan: `walk_left`/`walk_right` frame **0 & 2**, `walk_front`/`walk_back` frame **0** (2 frame @5fps) → tempo 0,4 dtk di semua arah. Langkah pertama langsung bunyi saat mulai jalan; ganti arah tidak dobel (min gap 150 ms); idle, UI terbuka, dan animasi `fishing_*` otomatis diam. Variasi dari 1 file `sfx_walk.wav` (stereo 44,1 kHz, 0,548 dtk, 95 KB, peak -0,49 dBFS, dua transien tapakan 0,095 & 0,21 dtk = heel–toe dalam satu langkah; `start` 0,06 dtk, `gain_db` **-4,0 dB** → peak output ±-4,5 dBFS) + pitch acak **1,08–1,18** + volume -1,5..+0,5 dB lewat parameter `pitch` di `SFX.play(key, vol_db, from_position, pitch)`. **Tuning Revisi 13:** gain -13,5 → -4,0 dB (sebelumnya RMS aktif ±-33,6 dBFS, tenggelam di bawah BGM world RMS -25,3 dBFS @ -10 dB) dan pitch 0,94–1,06 → 1,08–1,18 supaya langkah lebih jelas di atas BGM. **`Player.gd`/`Player.tscn` tidak disentuh** — sinkronisasi murni dari layer audio.
 - **Loop BGM world (Revisi 12):** user mengganti `bgm_world.wav` dengan **`bgm_world.ogg`** (Vorbis stereo 44,1 kHz, 125,44 dtk / 2,09 menit, 1,99 MB; peak ±0 dBFS, RMS -15,3 dBFS, senyap awal 39 ms, ekor ±0 dtk) → cukup `loop: true`; `_apply_loop` men-set `loop = true` (tanpa `loop_begin`, jadi loop penuh dari awal file, bukan lagi potong 0,05–10,57 dtk seperti versi WAV 10,71 dtk). Dengan durasi 2 menit, lagu tidak lagi terasa berulang tiap 10 dtk. BGM world **loop terus** selama game jalan (mulai di `SFX._ready()`), termasuk saat toko dibuka; yang berubah hanya saat minigame (duck) lalu pulih. Catatan: loop OGG memutar ulang dari awal file tanpa crossfade — kalau awal & ujung track tidak nyambung secara musikal, sambungan bisa terdengar tiap ±2 menit (secara data tidak ada senyap awal/ekor yang mengganggu).
 - **BGM toko = BGM world (Revisi 11):** `ShopUI.open()` tetap memanggil `bgm_overlay("bgm_shop")`, tapi karena `bgm_shop.ogg` belum ada, panggilan itu no-op — lagu world lanjut mulus tanpa restart/duck. Kalau nanti mau lagu toko terpisah: taruh `bgm_shop.ogg` → otomatis jadi overlay (world duck -20 dB + fade-in lagu toko), tanpa ubah kode.
 - **VO toko diganti (Revisi 11):** `shop_welcome.wav` & `shop_comeback.wav` versi bebas copyright dari user (2026-12-21) — diukur ulang: hello 0,89 dtk peak -5,87 dBFS (senyap 0,05 dtk) → gain +1,9 dB / start 0,05; bye 1,11 dtk peak -4,25 dBFS (senyap 0,02 dtk) → gain +0,3 dB / start 0,02. Semua VO kini sejajar peak ±-4 dBFS (buy +7,2, sell +6,6).
@@ -332,6 +332,7 @@ Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor re
 | **10** | Audio aktif: `SFX.gd` jadi tabel `TRACKS` (path, `gain_db`, `start`, `loop`) + BGM overlay duck/fade; 9 SFX (cast/splash/bite/reel/catch/catch_junk/escape/ui/coin), VO toko, BGM minigame; Can pakai `catch_junk`; `UI`/`coin`/VO dikompensasi levelnya di kode. |
 | **11** | BGM world aktif (`bgm_world.wav`, loop 0,05–10,57 dtk lewat `loop_begin`/`loop_end`, volume -10 dB efektif) dipakai juga di toko (tanpa overlay); VO `shop_welcome`/`shop_comeback` diganti versi bebas copyright + gain diukur ulang (+1,9/+0,3 dB). |
 | **12** | Footstep SFX lewat `FootstepMonitor` (child autoload `SFX`): ngikut frame tapakan `AnimatedSprite2D` pemain (`walk_left/right` frame 0 & 2, `walk_front/back` frame 0) → 0,4 dtk per langkah; 1 file `sfx_walk.wav` + pitch/volume acak; `SFX.play()` dapat parameter pitch. BGM world diganti user ke `bgm_world.ogg` (125 dtk, loop penuh). `Player.gd`/`Player.tscn`/logic mancing tidak disentuh. |
+| **13** | Tuning audibilitas footstep: `step.gain_db` -13,5 → **-4,0 dB** (peak output ±-4,5 dBFS) dan pitch acak 0,94–1,06 → **1,08–1,18** supaya langkah terdengar di atas BGM world (-10 dB). Save/load tetap ditunda. |
 
 ### Revisi 1 — 2026-12-10 (terakhir 20:49)
 - Commit awal proyek Mancing Mania (`a9da21f`).
@@ -510,3 +511,13 @@ Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor re
 - **Dokumentasi:** `game_guide.md` §9 (tabel audio + catatan footstep/volume/loop) dan ringkasan cepat; `README.md` (status, tabel audio, struktur `Scripts/Audio/`).
 - **Tes:** `--import` tanpa error, `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 01:06).
 - **Catatan commit:** `tools/_measure_ogg.gd`/`.tscn` (script ukur sementara) terlanjur ikut commit `a00a5fd`; sudah dihapus dari working tree, tinggal di-commit penghapusannya.
+
+### Revisi 13 — 2026-12-21 (01:17) — Tuning audibilitas footstep (volume + pitch)
+- **Masalah:** `step` di `gain_db` -13,5 menghasilkan peak output ±-14 dBFS dan RMS aktif (0,06–0,30 dtk) ±-33,6 dBFS — sekitar 8 dB di bawah RMS BGM world (-25,3 dBFS pada volume -10 dB), jadi langkah tenggelam.
+- **`Scripts/Autoload/SFX.gd`:** `step.gain_db` **-13,5 → -4,0 dB** (peak output ±-4,5 dBFS, sejajar VO ±-4 dBFS; +9,5 dB dari sebelumnya). `start` tetap 0,06 dtk.
+- **`Scripts/Audio/FootstepMonitor.gd`:** `PITCH_MIN`/`PITCH_MAX` **0,94–1,06 → 1,08–1,18** (±+1,3..+2,9 semitone; durasi klip 0,488 dtk jadi ±0,41–0,45 dtk, masih di dalam tempo 0,4 dtk; ekor yang terpotong sudah di bawah -45 dBFS). Jitter volume tetap -1,5..+0,5 dB, min gap 150 ms, guard idle/UI/`fishing_*` tetap.
+- **`tools/smoke.gd`:** tambah assertion pitch langkah harus di dalam `PITCH_MIN..PITCH_MAX` setelah frame tapakan memicu `step`.
+- **Tidak menyentuh** `Player.gd`, `Player.tscn`, logic mancing, map, HUD, `Scripts/World`, `Scenes`, `project.godot`.
+- **Save/load:** tetap ditunda sesuai permintaan (belum ada perubahan).
+- **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 01:17).
+- **Dokumentasi:** `game_guide.md` §9 (tabel `step` + catatan tuning) dan ringkasan cepat Revisi 13.

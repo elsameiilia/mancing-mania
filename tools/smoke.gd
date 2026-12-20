@@ -255,6 +255,9 @@ func _test_footsteps(fails: Array[String]) -> void:
 	mon.poll()
 	if SFX.last_played != "step":
 		fails.append("walk_left frame 2 harus memicu SFX step, dapat '%s'" % SFX.last_played)
+	var step_player: AudioStreamPlayer = SFX._players["step"]
+	if step_player.pitch_scale < mon.PITCH_MIN - 0.001 or step_player.pitch_scale > mon.PITCH_MAX + 0.001:
+		fails.append("pitch langkah harus dalam range %.2f..%.2f, dapat %.3f" % [mon.PITCH_MIN, mon.PITCH_MAX, step_player.pitch_scale])
 	SFX.last_played = "bite"
 	spr.frame = 3
 	mon.poll()

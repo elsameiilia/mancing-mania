@@ -13,8 +13,8 @@ const FOOT_FRAMES := {
 	"walk_right": [0, 2],
 }
 const MIN_GAP_MS := 150
-const PITCH_MIN := 0.94
-const PITCH_MAX := 1.06
+const PITCH_MIN := 1.08
+const PITCH_MAX := 1.18
 const VOL_MIN_DB := -1.5
 const VOL_MAX_DB := 0.5
 
