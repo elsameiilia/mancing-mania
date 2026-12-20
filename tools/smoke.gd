@@ -6,6 +6,16 @@ var _fails: Array[String] = []
 func _ready() -> void:
 	var fails := _fails
 
+	# save: run headless harus otomatis pakai file tes (save pemain asli tidak disentuh),
+	# lalu mulai dari kondisi new game yang deterministik.
+	if SaveManager.save_path != SaveManager.TEST_SAVE_PATH:
+		fails.append("run headless harus otomatis pakai save tes, dapat '%s'" % SaveManager.save_path)
+	SaveManager.save_path = SaveManager.TEST_SAVE_PATH
+	SaveManager.autosave_enabled = false
+	SaveManager.save_on_exit = false
+	SaveManager.delete_save()
+	SaveManager.reset_to_new_game()
+
 	# start kit pemain baru (harus dicek sebelum tes lain mengubah state)
 	if GameManager.coins != 50:
 		fails.append("koin awal harus 50, dapat %d" % GameManager.coins)
@@ -155,9 +165,21 @@ func _ready() -> void:
 	# input map sesuai game_guide.md + zoom + cancel_fishing
 	for a in ["move_up", "move_down", "move_left", "move_right",
 			"interact", "toggle_bag", "equip_toggle", "minigame_reel",
-			"zoom_in", "zoom_out", "cancel_fishing"]:
+			"zoom_in", "zoom_out", "cancel_fishing", "save_manual", "load_manual"]:
 		if not InputMap.has_action(a):
 			fails.append("input action hilang: " + a)
+	# keybind manual save/load harus benar-benar terpasang (F5 / F9)
+	for pair in [["save_manual", KEY_F5], ["load_manual", KEY_F9]]:
+		var evs := InputMap.action_get_events(pair[0])
+		if evs.is_empty() or not (evs[0] is InputEventKey):
+			fails.append("action %s harus punya keybind keyboard" % pair[0])
+			continue
+		var kev := evs[0] as InputEventKey
+		if kev.physical_keycode != int(pair[1]) and kev.keycode != int(pair[1]):
+			fails.append("action %s harus terikat ke keycode %d, dapat phys %d / key %d" % [pair[0], int(pair[1]), kev.physical_keycode, kev.keycode])
+
+	# save/load: round-trip, autosave, [F5]/[F9], file rusak, save saat keluar
+	_test_save(fails)
 
 	# audio: tabel track + file asli di Assets/Audios/ + overlay BGM
 	for k in ["cast", "splash", "bite", "reel", "catch", "catch_junk", "escape", "ui", "coin", "step",
@@ -217,6 +239,185 @@ func _ready() -> void:
 
 	# --- bagian interaktif: butuh node masuk tree, jadi deferred ---
 	_run_interactive.call_deferred()
+
+func _test_save(fails: Array[String]) -> void:
+	# new game: reset + save awal
+	SaveManager.delete_save()
+	SaveManager.reset_to_new_game()
+	if SaveManager.has_save():
+		fails.append("delete_save harus menghapus file save tes")
+	if not SaveManager.save_game(false):
+		fails.append("save_game harus berhasil")
+		return
+	if not SaveManager.has_save():
+		fails.append("save_game harus membuat file save")
+		return
+	var d = _read_save()
+	if typeof(d) != TYPE_DICTIONARY:
+		fails.append("save harus berupa JSON object")
+		return
+	if int(d.get("version", -1)) != SaveManager.VERSION:
+		fails.append("version save harus %d, dapat %s" % [SaveManager.VERSION, str(d.get("version"))])
+	if int(d.get("coins", -1)) != GameManager.START_COINS:
+		fails.append("coins di save harus %d" % GameManager.START_COINS)
+	if (d.get("bag", []) as Array).is_empty():
+		fails.append("bag di save harus berisi start kit")
+	if not bool((d.get("unlocked_maps", {}) as Dictionary).get("map_1", false)):
+		fails.append("unlocked_maps.map_1 harus true di save")
+	for bad in ["player_position", "position", "current_map_id", "fishing_active", "ui_open"]:
+		if d.has(bad):
+			fails.append("save tidak boleh menyimpan field runtime: " + bad)
+
+	# round-trip: ubah state -> save -> ubah lagi -> load
+	GameManager.coins = 1234
+	GameManager.bag.clear()
+	GameManager.add_item("fish_waderes", 7)
+	GameManager.add_item("bait_worm", 3)
+	GameManager.add_item("rod_pro", 1)
+	GameManager.toggle_bait("bait_worm")
+	GameManager.unlocked_maps["map_2"] = true
+	if not SaveManager.save_game(false):
+		fails.append("save round-trip gagal")
+	GameManager.coins = 0
+	GameManager.bag.clear()
+	GameManager.active_bait = ""
+	GameManager.unlocked_maps["map_2"] = false
+	if not SaveManager.load_game(false):
+		fails.append("load_game harus berhasil untuk save valid")
+	if GameManager.coins != 1234:
+		fails.append("load koin salah: %d (harap 1234)" % GameManager.coins)
+	if GameManager.item_count("fish_waderes") != 7 or GameManager.item_count("bait_worm") != 3 or GameManager.item_count("rod_pro") != 1:
+		fails.append("load isi tas salah (ikan %d, umpan %d, rod %d)" % [GameManager.item_count("fish_waderes"), GameManager.item_count("bait_worm"), GameManager.item_count("rod_pro")])
+	if GameManager.equipped_bait() != "bait_worm":
+		fails.append("load umpan aktif salah: '%s'" % GameManager.equipped_bait())
+	if not GameManager.is_map_unlocked("map_2") or not GameManager.is_map_unlocked("map_1"):
+		fails.append("load unlock peta salah")
+	if GameManager.is_map_unlocked("map_3"):
+		fails.append("map_3 tidak ada di save, harus tetap terkunci")
+	if GameManager.item_count("bait_bobber") != 0:
+		fails.append("load harus menimpa tas lama, bukan menambah")
+
+	# [F5] simpan manual + toast
+	GameManager.coins = 777
+	SaveManager._unhandled_input(_press("save_manual"))
+	if int(_read_save().get("coins", -1)) != 777:
+		fails.append("[F5] harus menyimpan koin terbaru")
+	if GameUI.hud.notify_label.text != SaveManager.MSG_SAVED:
+		fails.append("[F5] harus memunculkan toast '%s', dapat '%s'" % [SaveManager.MSG_SAVED, GameUI.hud.notify_label.text])
+
+	# [F9] ditolak saat mancing / UI terbuka (state tidak berubah), lalu boleh saat senggang
+	SaveManager.save_game(false)
+	GameManager.coins = 99
+	GameManager.fishing_active = true
+	SaveManager._unhandled_input(_press("load_manual"))
+	if GameManager.coins != 99:
+		fails.append("[F9] saat mancing tidak boleh memuat save")
+	if GameUI.hud.notify_label.text != SaveManager.MSG_BUSY:
+		fails.append("[F9] saat mancing harus memberi toast '%s', dapat '%s'" % [SaveManager.MSG_BUSY, GameUI.hud.notify_label.text])
+	GameManager.fishing_active = false
+	GameManager.ui_open = true
+	SaveManager._unhandled_input(_press("load_manual"))
+	if GameManager.coins != 99:
+		fails.append("[F9] saat UI terbuka tidak boleh memuat save")
+	GameManager.ui_open = false
+	SaveManager._unhandled_input(_press("load_manual"))
+	if GameManager.coins != 777:
+		fails.append("[F9] saat senggang harus memuat save, koin %d (harap 777)" % GameManager.coins)
+	if GameUI.hud.notify_label.text != SaveManager.MSG_LOADED:
+		fails.append("[F9] harus memunculkan toast '%s', dapat '%s'" % [SaveManager.MSG_LOADED, GameUI.hud.notify_label.text])
+
+	# autosave: perubahan state ditandai dirty lalu ditulis sekali per frame (_process)
+	SaveManager.autosave_enabled = true
+	SaveManager._dirty = false
+	GameManager.add_coins(5)
+	if not SaveManager._dirty:
+		fails.append("perubahan koin harus menandai save dirty untuk autosave")
+	SaveManager._process(0.0)
+	if SaveManager._dirty:
+		fails.append("autosave harus menulis saat _process")
+	if int(_read_save().get("coins", -1)) != GameManager.coins:
+		fails.append("autosave harus menulis koin terbaru (%s vs %d)" % [str(_read_save().get("coins")), GameManager.coins])
+	# unlock peta juga memicu autosave (koin 5000 -> unlock map_3)
+	GameManager.coins = 5000
+	GameManager.try_unlock_map("map_3")
+	SaveManager._process(0.0)
+	if not bool((_read_save().get("unlocked_maps", {}) as Dictionary).get("map_3", false)):
+		fails.append("autosave harus menyimpan unlock peta")
+	SaveManager.autosave_enabled = false
+	SaveManager._dirty = false
+
+	# file rusak: JSON invalid -> load gagal, state utuh, file dibackup ke .bak
+	SaveManager.delete_save()
+	_write_text(SaveManager.save_path, "{ ini bukan json")
+	GameManager.coins = 42
+	if SaveManager.load_game(false):
+		fails.append("load JSON rusak harus gagal")
+	if GameManager.coins != 42:
+		fails.append("load gagal tidak boleh mengubah state")
+	if not FileAccess.file_exists(SaveManager.save_path + SaveManager.BACKUP_SUFFIX):
+		fails.append("file rusak harus dibackup ke .bak")
+	# versi tak dikenal
+	_write_text(SaveManager.save_path, JSON.stringify({"version": 99, "coins": 10, "bag": [], "active_bait": "", "unlocked_maps": {}}))
+	if SaveManager.load_game(false):
+		fails.append("load versi tak dikenal harus gagal")
+	if GameManager.coins != 42:
+		fails.append("load versi tak dikenal tidak boleh mengubah state")
+	# koin negatif
+	_write_text(SaveManager.save_path, JSON.stringify({"version": 1, "coins": -5, "bag": [], "active_bait": "", "unlocked_maps": {}}))
+	if SaveManager.load_game(false):
+		fails.append("load koin negatif harus gagal")
+	# item asing / umpan tanpa stok / map asing diabaikan, sisanya tetap masuk
+	_write_text(SaveManager.save_path, JSON.stringify({
+		"version": 1,
+		"coins": 100,
+		"bag": [{"item_id": "item_ngawur", "quantity": 3}, {"item_id": "fish_waderes", "quantity": 2}],
+		"active_bait": "bait_worm",
+		"unlocked_maps": {"map_2": true, "map_99": true},
+	}))
+	if not SaveManager.load_game(false):
+		fails.append("load save dengan item asing harus tetap berhasil")
+	if GameManager.coins != 100:
+		fails.append("load koin 100 gagal, dapat %d" % GameManager.coins)
+	if GameManager.bag_find("item_ngawur") >= 0:
+		fails.append("item_id tak dikenal harus diabaikan")
+	if GameManager.item_count("fish_waderes") != 2:
+		fails.append("item valid harus tetap masuk tas")
+	if GameManager.equipped_bait() != "":
+		fails.append("umpan tanpa stok harus dilepas saat load")
+	if not GameManager.is_map_unlocked("map_2"):
+		fails.append("map_2 harus terbuka dari save")
+	if GameManager.unlocked_maps.has("map_99"):
+		fails.append("map asing tidak boleh masuk unlocked_maps")
+	if not FileAccess.file_exists(SaveManager.save_path + SaveManager.BACKUP_SUFFIX):
+		fails.append("save rusak sebelumnya harus tetap ada backup-nya")
+
+	# keluar game: NOTIFICATION_WM_CLOSE_REQUEST menyimpan state terakhir
+	SaveManager.save_on_exit = true
+	GameManager.coins = 321
+	SaveManager._notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	if int(_read_save().get("coins", -1)) != 321:
+		fails.append("close request harus menyimpan state terakhir")
+	SaveManager.save_on_exit = false
+	SaveManager.delete_save()
+	if SaveManager.has_save():
+		fails.append("delete_save harus membersihkan file tes")
+	# tinggalkan state start kit yang bersih + HUD sinkron untuk tes-tes berikutnya
+	SaveManager.reset_to_new_game()
+
+func _read_save() -> Variant:
+	var f := FileAccess.open(SaveManager.save_path, FileAccess.READ)
+	if f == null:
+		return null
+	var text := f.get_as_text()
+	f.close()
+	return JSON.parse_string(text)
+
+func _write_text(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(text)
+	f.close()
 
 func _test_footsteps(fails: Array[String]) -> void:
 	var mon = SFX.get_node_or_null("FootstepMonitor")
@@ -1019,6 +1220,10 @@ func _run_interactive() -> void:
 	pl.free()
 	zone.queue_free()
 	await tree.process_frame
+	# bersihkan sisa file tes save (save pemain asli tidak pernah tersentuh)
+	SaveManager.save_on_exit = false
+	SaveManager.autosave_enabled = false
+	SaveManager.delete_save()
 	_finish(fails)
 
 func _finish(fails: Array) -> void:

@@ -23,6 +23,7 @@ AI Agent must configure and use the following exact input actions:
 | `shop_tab_buy` / `shop_tab_sell` | `Q` / `R` | Saat **Toko terbuka**: pindah tab Beli (`Q`) / Jual (`R`). |
 | `shop_action` | `Enter` / `KP Enter` | Saat **Toko terbuka**: jalankan aksi `Beli`/`Jual` sesuai stepper (diabaikan kalau tombol aksi disabled). |
 | `zoom_in` / `zoom_out` | Scroll mouse / `=` `-` | Zoom kamera (default 2.0×, rentang 1.5×–3.0×). |
+| `save_manual` / `load_manual` | `F5` / `F9` | Simpan / muat progress (`SaveManager`). `[F9]` ditolak (muncul toast) saat sedang mancing atau ada UI tas/toko/minigame terbuka. Autosave tetap jalan sendiri, jadi `[F5]` hanya untuk memaksa simpan. |
 
 ---
 
@@ -199,9 +200,25 @@ Players can buy bait at the shop (interacted via `F`) and activate it via the Ba
 
 - **Start kit pemain baru** (`GameManager.START_COINS`, `START_BAIT`, `START_BAIT_QTY`): **50 koin** + **10 Bobber** di tas; `rod_basic` di tas → otomatis jadi rod aktif (pancingan tidak perlu equip).
 - Umpan awal **tidak** auto-aktif — pemain membuka tas (`B`) lalu tekan `E` pada slot Bobber (atau klik baris Bobber di ringkasan umpan / tombol `Pakai`). Boleh juga memancing tanpa umpan.
-- **Belum ada sistem save/load.** Semua state (`coins`, `bag`, `active_bait`, `unlocked_maps`) hanya ada di memori `GameManager`. Setiap kali game dijalankan ulang (F5 / stop lalu run), pemain kembali ke start kit ini. Pindah scene dalam satu sesi tidak me-reset.
+- **Save otomatis (Revisi 14).** State (`coins`, `bag`, `active_bait`, `unlocked_maps`) disimpan ke `user://save.json` lewat autoload `SaveManager` — lihat §7.D. Pindah scene dalam satu sesi tetap tidak me-reset; mulai baru = hapus save / `SaveManager.reset_to_new_game()`.
 - Koin didapat dari tab **Jual** di toko (harga jual ikan di §6.B; `Can` = 0 koin) dan dipakai untuk umpan, `rod_pro` (1.000 koin), serta unlock area lewat loket (`map_2` 2.000, `map_3` 5.000).
 - `HUD.gd` sekarang mengisi label koin dari `GameManager.coins` saat `_ready()` supaya 50 koin awal langsung tampil.
+
+### D. Save/Load (Revisi 14)
+
+Progress pemain sekarang tersimpan otomatis di `user://save.json` (Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\save.json`). Semua logika ada di autoload baru **`SaveManager`** (`Scripts/Autoload/SaveManager.gd`) — `GameManager.gd`, `GameUI.gd`, `Player.gd`, logic mancing, toko, tas, map, dan HUD **tidak disentuh**.
+
+| Hal | Detail |
+| :--- | :--- |
+| **Yang disimpan** | `version`, `coins`, `bag` (`[{item_id, quantity}]`), `active_bait`, `unlocked_maps` |
+| **Yang TIDAK disimpan** | posisi pemain, `current_map_id`, state mancing/minigame, dialog toko, isi UI |
+| **Kapan ditulis** | (1) autosave tiap state berubah — dengar `coins_updated`/`bag_updated`/`equipped_slots_updated`/`map_unlocked`, tulis **sekali per frame**; (2) `[F5]` manual; (3) saat keluar (`NOTIFICATION_WM_CLOSE_REQUEST` + `_exit_tree` kalau masih ada perubahan) |
+| **Kapan dibaca** | saat startup: `GameManager._ready()` beri start kit → `SaveManager._ready()` memuat save dan menimpa state (autoload `SaveManager` urut **sebelum** `SFX`/`GameUI`, jadi HUD/tas langsung benar). Tanpa file = start kit + save awal; file rusak = backup `save.json.bak` lalu mulai dari start kit |
+| **`[F9]` manual** | hanya saat tidak mancing & tidak ada UI terbuka (toast "Tutup tas/toko & selesaikan mancing dulu"). Setelah load, sinyal state dipancarkan ulang supaya HUD/tas ikut segar |
+| **Keamanan file** | tulis ke `save.json.tmp` lalu rename → file lama tidak korup kalau proses mati di tengah tulis |
+| **Validasi load** | `version` harus 1; `coins` angka ≥ 0; `bag` array of dict, `item_id` harus ada di `DataManager.FISH/RODS/BAITS`, `quantity` > 0 dan dimasukkan lewat `GameManager.add_item()` (stack + 15 slot dirapikan otomatis); `active_bait` harus umpan valid yang stoknya > 0; `unlocked_maps` hanya key `DataManager.MAPS` dan `map_1` selalu true. Field aneh/tak dikenal diabaikan, tidak crash |
+| **API** | `save_game(manual)`, `load_game(manual)`, `has_save()`, `delete_save()`, `reset_to_new_game()` — siap dipakai menu Home ("Lanjutkan"/"Mulai Baru") nanti |
+| **Tes** | `SaveManager` mendeteksi run **headless** (atau argumen `-- --smoke-save`) → otomatis pakai `user://save_smoke_test.json` + autosave mati, jadi `smoke.tscn` tidak pernah membaca/menulis save pemain asli |
 
 ---
 
@@ -266,8 +283,8 @@ Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SF
 - **Tes audio headless:** driver audio `Dummy` (default `--headless`) tidak memproses playback sehingga saat quit muncul warning `AudioStreamPlaybackWAV` leak (tidak berbahaya). Sejak BGM world selalu diputar (Revisi 11), quit paksa (`--quit-after`/tutup jendela saat lagu jalan) bisa memunculkan `ObjectDB instances leaked` / `resources still in use` karena thread audio belum sempat melepas stream — hanya pesan saat keluar, tidak memengaruhi gameplay. `smoke.gd` sudah bersih: `SFX.stop_all()` lalu tunggu 1 frame + 0,1 dtk sebelum quit (pakai `--headless --audio-driver WASAPI`).
 
 ### Struktur yang sudah jadi (tidak perlu diubah)
-- **Autoload:** `SignalBus`, `DataManager`, `GameManager`, `SFX`, `GameUI` — terdaftar di `project.godot`.
-- **Input:** 11 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`) sudah dikonfigurasi di `project.godot` sesuai §2. `equip_toggle` (`E`) dipakai untuk pasang/lepas umpan saat tas terbuka (Revisi 8); action toko `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`).
+- **Autoload:** `SignalBus`, `DataManager`, `GameManager`, `SaveManager`, `SFX`, `GameUI` — terdaftar di `project.godot` (urutan penting: `SaveManager` setelah `GameManager`, sebelum `SFX`/`GameUI` supaya load terjadi sebelum HUD dibuat).
+- **Input:** 13 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`, `save_manual`, `load_manual`) sudah dikonfigurasi di `project.godot` sesuai §2. `equip_toggle` (`E`) dipakai untuk pasang/lepas umpan saat tas terbuka (Revisi 8); action toko `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`); `save_manual` (`F5`) / `load_manual` (`F9`) ditangani autoload `SaveManager` (Revisi 14).
 - **Zona interaksi:** taruh `Area2D` + `CollisionShape2D` (Rectangle) di map, lalu attach script `FishingZone.gd` / `ShopZone.gd` / `UnlockBooth.gd`. Set `map_id` (`map_1`/`map_2`/`map_3`) di Inspector. Player otomatis deteksi lewat `collision_layer = 2`.
 - **Uji logika:** `godot --headless --path . res://tools/smoke.tscn` → harus cetak `SMOKE PASS`.
 - **Validasi map:** `godot --headless --path . res://tools/validate_map.tscn` → harus cetak `MAP VALID`.
@@ -333,6 +350,7 @@ Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor re
 | **11** | BGM world aktif (`bgm_world.wav`, loop 0,05–10,57 dtk lewat `loop_begin`/`loop_end`, volume -10 dB efektif) dipakai juga di toko (tanpa overlay); VO `shop_welcome`/`shop_comeback` diganti versi bebas copyright + gain diukur ulang (+1,9/+0,3 dB). |
 | **12** | Footstep SFX lewat `FootstepMonitor` (child autoload `SFX`): ngikut frame tapakan `AnimatedSprite2D` pemain (`walk_left/right` frame 0 & 2, `walk_front/back` frame 0) → 0,4 dtk per langkah; 1 file `sfx_walk.wav` + pitch/volume acak; `SFX.play()` dapat parameter pitch. BGM world diganti user ke `bgm_world.ogg` (125 dtk, loop penuh). `Player.gd`/`Player.tscn`/logic mancing tidak disentuh. |
 | **13** | Tuning audibilitas footstep: `step.gain_db` -13,5 → **-4,0 dB** (peak output ±-4,5 dBFS) dan pitch acak 0,94–1,06 → **1,08–1,18** supaya langkah terdengar di atas BGM world (-10 dB). Save/load tetap ditunda. |
+| **14** | Sistem save lewat autoload baru `SaveManager` (`user://save.json`): simpan `coins`/`bag`/`active_bait`/`unlocked_maps`, autosave per frame + `[F5]`/`[F9]` + simpan saat keluar, load tervalidasi + backup `.bak` kalau rusak; `GameManager.gd`/`GameUI.gd`/logic/map/HUD tidak disentuh. |
 
 ### Revisi 1 — 2026-12-10 (terakhir 20:49)
 - Commit awal proyek Mancing Mania (`a9da21f`).
@@ -521,3 +539,18 @@ Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor re
 - **Save/load:** tetap ditunda sesuai permintaan (belum ada perubahan).
 - **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 01:17).
 - **Dokumentasi:** `game_guide.md` §9 (tabel `step` + catatan tuning) dan ringkasan cepat Revisi 13.
+
+### Revisi 14 — 2026-12-21 (01:52) — Sistem save/load (autoload `SaveManager`)
+- **File baru:** `Scripts/Autoload/SaveManager.gd` (+ `.uid`). Semua logika save ada di sini; tidak ada satu baris pun di `GameManager.gd`, `GameUI.gd`, `Player.gd`, `FishingMachine.gd`, `ShopUI.gd`, `BagUI.gd`, `MinigameUI.gd`, `HUD.gd`, map, `Scenes/`, `Scripts/World/`, maupun `SFX.gd` yang berubah.
+- **`project.godot`:** autoload `SaveManager="*res://Scripts/Autoload/SaveManager.gd"` di antara `GameManager` dan `SFX` (load terjadi sebelum `GameUI`/HUD dibuat) + 2 input action baru: `save_manual` (`F5`), `load_manual` (`F9`).
+- **Yang disimpan:** `version` (1), `coins`, `bag` (`[{item_id, quantity}]`), `active_bait`, `unlocked_maps`. **Tidak** disimpan: posisi pemain, `current_map_id`, state mancing/minigame, dialog toko.
+- **Autosave:** dengar `coins_updated`/`bag_updated`/`equipped_slots_updated`/`map_unlocked` -> flag dirty -> tulis **sekali per frame** di `_process` (beli 5 Bobber = koin+tas+VO = 1 kali tulis). Flag `_loading` mencegah load/reset memicu autosave balik.
+- **Startup:** `GameManager._ready()` tetap memberi start kit, lalu `SaveManager._ready()` memuat save dan menimpa state. Tanpa file = start kit + tulis save awal. File rusak / versi tak dikenal = backup ke `save.json.bak`, mulai dari start kit (tanpa crash).
+- **Manual:** `[F5]` simpan + toast "Game tersimpan"; `[F9]` muat + toast "Game dimuat", ditolak dengan toast "Tutup tas/toko & selesaikan mancing dulu" saat `GameManager.fishing_active` atau `GameManager.ui_open` (bobber/state `FishingMachine` tidak nyangkut). Setelah load, `coins_updated`/`bag_updated`/`equipped_slots_updated` dipancarkan ulang supaya HUD & tas segar.
+- **Keluar:** `NOTIFICATION_WM_CLOSE_REQUEST` menyimpan; `_exit_tree` menyimpan kalau masih ada perubahan yang belum ditulis.
+- **Aman dari korup:** tulis ke `save.json.tmp` lalu rename. **Validasi load:** versi harus 1, koin angka ≥ 0, `bag` array dict dengan `item_id` yang dikenal `DataManager` + `quantity` > 0 dimasukkan lewat `GameManager.add_item()` (stack & 15 slot dirapikan otomatis), `active_bait` harus umpan valid yang stoknya > 0 (kalau tidak jadi `""`), `unlocked_maps` hanya key `DataManager.MAPS` dan `map_1` dipaksa true. Field asing diabaikan.
+- **API siap menu Home nanti:** `save_game(manual)`, `load_game(manual)`, `has_save()`, `delete_save()`, `reset_to_new_game()`.
+- **Isolasi tes:** run **headless** (atau `-- --smoke-save`) otomatis memakai `user://save_smoke_test.json` + autosave mati, jadi smoke test tidak pernah membaca/menulis save pemain asli (`save.json` di userdata tidak tersentuh).
+- **`tools/smoke.gd`:** isolasi save + `reset_to_new_game()` di awal; cek keybind `save_manual`=`F5` / `load_manual`=`F9`; tes round-trip (koin/tas/umpan aktif/unlock peta), cek field runtime tidak ikut tersimpan, `[F5]` + toast, `[F9]` ditolak saat mancing/UI lalu berhasil saat senggang, autosave (koin & unlock peta), file rusak (JSON invalid / versi 99 / koin negatif / item asing / umpan tanpa stok / map asing) tidak crash + backup `.bak` + state utuh, `NOTIFICATION_WM_CLOSE_REQUEST` menyimpan state terakhir; file tes dibersihkan di akhir.
+- **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` -> `SMOKE PASS` (2026-12-21 01:52); `--import` bersih; folder userdata tidak berisi `save.json`/file tes setelah run (isolasi terbukti).
+- **Dokumentasi:** `game_guide.md` §2 (2 action baru), §7.C (bullet save) + §7.D (tabel sistem save), §9 "Struktur yang sudah jadi" (autoload & 13 input action), ringkasan cepat Revisi 14; `README.md` (kontrol, ekonomi, autoload, status).

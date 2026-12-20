@@ -18,7 +18,7 @@ Peta utama (`Scene/Map/map_main.tscn`) berisi 3 area mancing (Blater River, Mas 
 - **Mulai baru:** 50 koin + 10 Bobber di tas, `rod_basic` otomatis aktif (pancingan tidak perlu equip — rod terbaik yang dimiliki langsung dipakai). Umpan opsional: pasang lewat tas (`B` → `[E]` pada slot umpan, klik baris umpan di kiri, atau tombol `Pakai`).
 - **Harga umpan:** Bobber 5, Seaweed 12, Worm 20 koin (1 umpan = 1 lemparan). Efeknya menurunkan peluang Can dan menaikkan peluang Rare/Super Rare.
 - **Peluang Map 1 tanpa umpan:** Can ~39%, Common ~36%, Uncommon ~14%, Rare ~7%, Super Rare ~3.6%, Legendary ~0.0007%. Pakai Worm: Can turun ke ~4.5%.
-- **Belum ada save/load** — semua state (koin, tas, umpan aktif, unlock peta) hanya di memori, jadi tiap game dijalankan ulang kembali ke start kit.
+- **Save otomatis** — koin, isi tas, umpan aktif, dan unlock peta tersimpan di `user://save.json` lewat autoload `SaveManager` (Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\save.json`). Autosave tiap perubahan state, plus `[F5]` simpan manual / `[F9]` muat; save juga ditulis saat game ditutup. Posisi pemain tidak disimpan (mulai dari spawn). File rusak dibackup ke `save.json.bak` lalu mulai dari start kit.
 - **Tas 15 slot (grid 5×3):** ikan stack maks 10 per slot, umpan maks 99 per slot, pancingan 1 unit per slot. HUD koin pakai ikon `coin.png`.
 - **Minigame:** tahan ikan di dalam bar hijau total **5 detik** untuk langsung menang; bar kiri adalah penanda waktu keseluruhan (20 detik). Ikan bergerak liar seperti versi awal, hanya kecepatan turunnya yang diperlambat (0,5×); bar hijau tetap kalem.
 - **Ringkasan umpan di tas:** di bawah koin langsung ada daftar umpan yang dimiliki (ikon + nama xN; aktif = border emas + `(aktif)`) — klik baris umpan atau tekan `[E]` pada slot umpan untuk pasang/lepas. Hanya umpan yang punya logika pasang/lepas; ikan & pancingan tidak.
@@ -40,6 +40,7 @@ Peta utama (`Scene/Map/map_main.tscn`) berisi 3 area mancing (Blater River, Mas 
 | Buang Item | Klik `Buang 1` | Hapus 1 unit item terpilih di strip detail tas (mis. Can yang harga jualnya 0) |
 | Tarik Kail | `F` / `Space` / Klik Kiri | Tahan bar hijau saat minigame memancing |
 | Zoom Kamera | Scroll / `-` `=` | Zoom out/in kamera (default 2x, rentang 1.5x-3x) |
+| Simpan / Muat | `[F5]` / `[F9]` | Simpan manual / muat save (autosave tetap jalan sendiri). `[F9]` ditolak saat memancing atau tas/toko/minigame terbuka |
 
 ## Cara Menjalankan
 
@@ -54,7 +55,7 @@ godot --headless --path . res://tools/smoke.tscn
 godot --headless --path . res://tools/validate_map.tscn
 ```
 
-- `smoke.tscn` harus mencetak `SMOKE PASS`.
+- `smoke.tscn` harus mencetak `SMOKE PASS`. Run headless otomatis memakai `user://save_smoke_test.json` (autosave mati) dan membersihkannya di akhir, jadi `save.json` milik pemain tidak pernah tersentuh.
 - `validate_map.tscn` harus mencetak `MAP VALID` (cek 3 FishingZone + `map_id`, loket, toko, collision air, tepi daratan, non-overlap zona, spawn player).
 
 ## Struktur Proyek
@@ -67,7 +68,7 @@ res://
     Entities/         # Player.tscn
     UI/               # GameUI.tscn (autoload)
   Scripts/
-    Autoload/         # SignalBus, DataManager, GameManager, SFX
+    Autoload/         # SignalBus, DataManager, GameManager, SaveManager, SFX
     Audio/            # FootstepMonitor (SFX langkah, tanpa menyentuh Player)
     Fishing/          # FishingMachine (state machine memancing)
     Player/           # Player, CameraZoom
@@ -83,12 +84,13 @@ res://
 | `SignalBus` | Global event bus |
 | `DataManager` | Data ikan, umpan, pancingan, peta, loot table |
 | `GameManager` | State global game (koin, tas, umpan aktif, unlock map) |
+| `SaveManager` | Simpan/muat state `GameManager` ke `user://save.json`: autosave per frame, `[F5]`/`[F9]`, simpan saat keluar, validasi + backup `.bak` kalau rusak |
 | `SFX` | Audio manager: `SFX.play("key")` (tabel `TRACKS`), BGM overlay `bgm_overlay()` / `clear_bgm_overlay()` — file di `Assets/Audios/`, belum ada = silent |
 | `GameUI` | UI layer overlay |
 
 ## Status
 
-Fitur inti sudah jalan: gerakan, 3 area mancing + loket unlock, lempar pancing (SFX `cast` → `splash` → `bite` → `reel`) lalu minigame, minigame, tas 15 slot, HUD 2 slot (pancingan otomatis + umpan aktif opsional), toko (2 tab Beli/Jual + list scroll + panel detail + stepper jumlah + dialog reaktif + VO), UI tas gaya Stardew (profil kiri + grid 5×3 + detail item + Buang 1), HUD koin berikon, ekonomi koin + start kit (50 koin, 10 Bobber), unlock area berbayar, dan **audio**: 9 SFX (`cast`, `splash`, `bite`, `reel`, `catch`, `catch_junk`, `escape`, `ui`, `coin`), langkah kaki (`step` — `sfx_walk.wav` lewat `FootstepMonitor`, ngikut frame tapakan sprite tanpa menyentuh `Player.gd`/`Player.tscn`), VO toko (`shop_welcome`/`shop_buy`/`shop_sell`/`shop_comeback`), BGM world (`bgm_world.ogg`, 125 dtk, loop penuh termasuk saat di toko) + overlay BGM minigame (`bgm_fishing_memento`). Belum ada: BGM toko terpisah (opsional), font pixel custom, save/load, dan penyempurnaan HUD/art final.
+Fitur inti sudah jalan: gerakan, 3 area mancing + loket unlock, lempar pancing (SFX `cast` → `splash` → `bite` → `reel`) lalu minigame, minigame, tas 15 slot, HUD 2 slot (pancingan otomatis + umpan aktif opsional), toko (2 tab Beli/Jual + list scroll + panel detail + stepper jumlah + dialog reaktif + VO), UI tas gaya Stardew (profil kiri + grid 5×3 + detail item + Buang 1), HUD koin berikon, ekonomi koin + start kit (50 koin, 10 Bobber), unlock area berbayar, **save/load** (autoload `SaveManager`: `user://save.json`, autosave + `[F5]`/`[F9]` + simpan saat keluar; `coins`/`bag`/`active_bait`/`unlocked_maps`, tanpa posisi pemain; `GameManager.gd`/`GameUI.gd`/logic mancing/map/HUD tidak diubah), dan **audio**: 9 SFX (`cast`, `splash`, `bite`, `reel`, `catch`, `catch_junk`, `escape`, `ui`, `coin`), langkah kaki (`step` — `sfx_walk.wav` lewat `FootstepMonitor`, ngikut frame tapakan sprite tanpa menyentuh `Player.gd`/`Player.tscn`), VO toko (`shop_welcome`/`shop_buy`/`shop_sell`/`shop_comeback`), BGM world (`bgm_world.ogg`, 125 dtk, loop penuh termasuk saat di toko) + overlay BGM minigame (`bgm_fishing_memento`). Belum ada: BGM toko terpisah (opsional), font pixel custom, menu Home/Settings/Help, dan penyempurnaan HUD/art final.
 
 ### Audio (`Assets/Audios/`)
 
