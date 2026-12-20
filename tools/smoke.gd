@@ -757,6 +757,41 @@ func _run_interactive() -> void:
 	if mg2.visible:
 		fails.append("timer habis harus kalah")
 
+	# menang lewat gameplay: bar sempat turun, kembali 100%, tahan WIN_HOLD_TIME
+	mg2.open("fish_waderes")
+	mg2._input_grace = 0.0
+	mg2._fish_timer = 999.0
+	# belum boleh menang instan walau bar masih 100% dari awal
+	for i in 15:
+		var bh4: float = mg2._bar_h()
+		mg2._fish_y = mg2._bar_y + bh4 * 0.5
+		mg2._fish_target = mg2._fish_y
+		mg2._process(0.1)
+	if not mg2.visible:
+		fails.append("bar 100% dari awal tanpa drop belum boleh menang")
+	if not mg2._was_dropped and mg2._full_hold > 0.0:
+		fails.append("hold tidak boleh berjalan sebelum bar pernah turun")
+	# turunkan bar (ikan di luar bar hijau)
+	mg2._bar_y = 0.0
+	mg2._bar_vel = 0.0
+	mg2._fish_y = mg2.TRACK_H - 4.0
+	mg2._fish_target = mg2._fish_y
+	for i in 8:
+		mg2._process(0.1)
+	if not mg2._was_dropped or mg2._progress >= 100.0:
+		fails.append("ikan di luar bar harus menurunkan bar, progress %.1f" % mg2._progress)
+	# tahan ikan di dalam bar -> pulih ke 100% -> tahan WIN_HOLD_TIME -> menang
+	for i in 80:
+		if not mg2.visible:
+			break
+		var bh5: float = mg2._bar_h()
+		mg2._fish_y = mg2._bar_y + bh5 * 0.5
+		mg2._fish_target = mg2._fish_y
+		mg2._process(0.1)
+	if mg2.visible:
+		fails.append("bar kembali 100% ditahan %.1f dtk harus menang" % mg2.WIN_HOLD_TIME)
+	mg2.force_close()
+
 	# minigame menang: item masuk tas, state reset, gerak hidup lagi
 	pl._on_zone_enter(zone)
 	gui._process(0.0)

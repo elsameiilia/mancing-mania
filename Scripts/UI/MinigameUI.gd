@@ -10,6 +10,7 @@ const BASE_BAR_H := 64.0
 const PANEL_W := 150.0
 const PANEL_H := 396.0        # 12 + 320 track + 64 hint 2 baris
 const TIME_LIMIT := 20.0      # batas waktu keseluruhan minigame (detik)
+const WIN_HOLD_TIME := 0.5   # tahan bar di 100% selama ini untuk menang
 const PROGRESS_GAIN := 15.0
 const PROGRESS_LOSS_BASE := 8.0
 const PROGRESS_LOSS_DIFFICULTY := 20.0
@@ -26,6 +27,8 @@ var _item_id := ""
 var _difficulty := 0.5
 var _progress := 100.0        # stamina tangkapan (100..0)
 var _time_left := TIME_LIMIT
+var _full_hold := 0.0        # lama bar bertahan di 100%
+var _was_dropped := false    # bar sempat turun (syarat "kembali ke 100%")
 var _bar_y := 0.0      # posisi atas bar hijau (lokal track)
 var _bar_vel := 0.0
 var _fish_y := 0.0
@@ -108,6 +111,8 @@ func open(item_id: String) -> void:
 	_difficulty = float(DataManager.FISH[item_id]["difficulty"])
 	_progress = 100.0
 	_time_left = TIME_LIMIT
+	_full_hold = 0.0
+	_was_dropped = false
 	_bar_y = (TRACK_H - _bar_h()) * 0.5
 	_bar_vel = 0.0
 	_fish_y = TRACK_H * 0.5
@@ -180,9 +185,18 @@ func _process(delta: float) -> void:
 	_progress = clampf(_progress, 0.0, 100.0)
 	_time_left = maxf(_time_left, 0.0)
 
+	# Menang: bar sempat turun lalu kembali ke 100% dan tahan WIN_HOLD_TIME.
+	if _progress < 100.0:
+		_was_dropped = true
+		_full_hold = 0.0
+	elif _was_dropped:
+		_full_hold += delta
+
 	_layout()
 
-	if _progress <= 0.0:
+	if _full_hold >= WIN_HOLD_TIME:
+		_end(true)
+	elif _progress <= 0.0:
 		_end(false)
 	elif _time_left <= 0.0:
 		_end(false)
@@ -195,7 +209,7 @@ func _layout() -> void:
 	_fish.position = Vector2(TRACK_W * 0.5 - 10, _fish_y - 10)
 	_fish.size = Vector2(20, 20)
 	_prog_bar.value = _progress
-	_hint.text = "Tahan F / Spasi"
+	_hint.text = "Tahan F / Spasi" 
 
 func _end(won: bool) -> void:
 	visible = false

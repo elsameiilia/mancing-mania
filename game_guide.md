@@ -87,8 +87,8 @@ Requires a Fishing Rod and an unlocked map (`GameManager.is_map_unlocked(map_id)
 	 * Holding `minigame_reel` moves the green bar up; releasing lets gravity pull it down.
  	 * **Progress meter:** mulai dari `100%`. Saat ikan berada di dalam bar hijau, bar dipertahankan dan pulih sedikit (`PROGRESS_GAIN = 8%/detik`, maksimum 100%). Saat ikan di luar bar, progress turun sebesar `PROGRESS_LOSS_BASE + PROGRESS_LOSS_DIFFICULTY × difficulty` per detik. Tugas pemain mempertahankan bar dengan menjaga ikan tetap di dalam bar hijau.
  	 * **Timer:** `TIME_LIMIT = 20` detik. Timer mulai penuh dan terus turun selama minigame.
-	 * **Selesai sukses:** timer habis setelah bar masih lebih dari `0%`; ikan masuk tas.
-	 * **Kalah:** progress mencapai `0%` **atau** timer habis saat tangkapan gagal dipertahankan.
+	 * **Menang:** bar sempat turun di bawah `100%`, lalu berhasil **dikembalikan ke `100%`** dan **ditahan selama `WIN_HOLD_TIME = 1,0` detik penuh** → langsung menang (`_end(true)`), ikan masuk tas.
+	 * **Kalah:** progress mencapai `0%` (bar habis = ikan lepas) **atau** timer habis sebelum syarat menang tercapai.
 	 * Fish movement speed/erraticism scales with Fish Rarity.
 	 * **Revisi 6 (ikan kembali liar, turun diperlambat):** ikan lagi bergerak `60 + 180 × difficulty` px/s, ganti target tiap `rand(0.3–0.9) / (0.5 + difficulty)` detik, target bisa ke seluruh track (`8 .. TRACK_H-8`). Yang diubah cuma arah turun: kalau target di bawah posisi ikan (`_fish_target > _fish_y`), kecepatan dikali `FISH_DOWN_FACTOR = 0.5` supaya tidak langsung drop. Bar hijau tetap kalem: `REEL_ACCEL = 420`, `GRAVITY_ACCEL = 480`, `BAR_MAX_SPEED = 220` px/s.
  	 * Menang menambahkan `+1` item ke stack di Bag (`add_item`, ikan maks 10/slot). Kalah tidak menambah item.
