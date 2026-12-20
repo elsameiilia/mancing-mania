@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8h7ypkrf2ry5"
-path="res://.godot/imported/tile_0109.png-3a4ae2d2787266809c878b2caf6c8f6d.ctex"
+uid="uid://d1cb61fubfe1w"
+path="res://.godot/imported/patio-umbrella-mint.png-781cb6086a73dfd27088f8d45a95f91e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Tilemaps/farm/tile_0109.png"
-dest_files=["res://.godot/imported/tile_0109.png-3a4ae2d2787266809c878b2caf6c8f6d.ctex"]
+source_file="res://Assets/Sprites/World/patio-umbrella-mint.png"
+dest_files=["res://.godot/imported/patio-umbrella-mint.png-781cb6086a73dfd27088f8d45a95f91e.ctex"]
 
 [params]
 
