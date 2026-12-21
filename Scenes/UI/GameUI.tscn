@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://choj1drtqgun"]
 
-[ext_resource type="Script" path="res://Scripts/UI/GameUI.gd" id="1_gameui"]
+[ext_resource type="Script" uid="uid://bshel3tsf2cp2" path="res://Scripts/UI/GameUI.gd" id="1_gameui"]
 
-[node name="GameUI" type="CanvasLayer"]
+[node name="GameUI" type="CanvasLayer" unique_id=1464540217]
 script = ExtResource("1_gameui")

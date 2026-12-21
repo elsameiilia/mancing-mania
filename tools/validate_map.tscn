@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cpr27lado006u"]
 
-[ext_resource type="Script" path="res://tools/validate_map.gd" id="1_val"]
+[ext_resource type="Script" uid="uid://hcb6v2ttrkb8" path="res://tools/validate_map.gd" id="1_val"]
 
-[node name="ValidateMap" type="Node"]
+[node name="ValidateMap" type="Node" unique_id=2003161135]
 script = ExtResource("1_val")
