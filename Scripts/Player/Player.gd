@@ -1,11 +1,10 @@
 extends CharacterBody2D
-## Player — gerak 4 arah + routing interaksi kontekstual (F).
 
 const SPEED := 90.0
 
 @onready var _machine: FishingMachine = $FishingMachine
 @onready var _interact: Area2D = $InteractArea
-@onready var _anim: AnimatedSprite2D = $AnimatedSprite2D # <-- Tambahan baru
+@onready var _anim: AnimatedSprite2D = $AnimatedSprite2D 
 
 var _zones: Array = []
 var _facing := Vector2.DOWN
@@ -34,7 +33,11 @@ func _is_fishing() -> bool:
 
 func _update_animation() -> void:
 	if _is_fishing():
-		var fish_dir := "left" if _facing.x < 0 else "right"
+		var fish_dir := "down"
+		if abs(_facing.x) > abs(_facing.y):
+			fish_dir = "right" if _facing.x > 0 else "left"
+		else:
+			fish_dir = "front" if _facing.y > 0 else "back"
 		_anim.play("fishing_" + fish_dir)
 		return
 
@@ -47,9 +50,7 @@ func _update_animation() -> void:
 	if velocity.length_squared() > 1.0:
 		_anim.play("walk_" + dir_name)
 	else:
-		_anim.play("walk_" + dir_name)
-		_anim.stop()
-		_anim.frame = 0
+		_anim.play("idle_" + dir_name)
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc = batalkan mancing (hanya saat state mancing aktif)
