@@ -726,6 +726,36 @@ func _test_home(fails: Array[String]) -> void:
 	for label in ["Lanjut", "Mulai Baru", "Pengaturan", "Bantuan", "Keluar"]:
 		if not home.has_button(label):
 			fails.append("tombol Home hilang: " + label)
+	# Home UI = scene + theme resource (Assets/UI/ui_theme.tres)
+	var home_root := home.get_node_or_null("UI/Root") as Control
+	if home_root == null or home_root.theme == null:
+		fails.append("UI/Root Home harus punya theme (Assets/UI/ui_theme.tres)")
+	else:
+		var th := home_root.theme
+		for pair in [["PrimaryButton", "Button"], ["Caption", "Label"], ["Hint", "Label"],
+				["HomeTitle", "Label"], ["HomeSubtitle", "Label"]]:
+			if th.get_type_variation_base(pair[0]) != pair[1]:
+				fails.append("theme Home harus punya variasi %s (base %s)" % [pair[0], pair[1]])
+		if th.get_font_size("font_size", "HomeTitle") != 54:
+			fails.append("font HomeTitle harus 54, dapat %d" % th.get_font_size("font_size", "HomeTitle"))
+		if th.get_font_size("font_size", "Caption") != 12 or th.get_font_size("font_size", "Hint") != 11:
+			fails.append("font Caption/Hint harus 12/11")
+		if th.get_font_size("font_size", "Button") != 16:
+			fails.append("font Button harus 16")
+	var home_panel := home.get_node_or_null("%MenuPanel") as Control
+	if home_panel == null or home_panel.custom_minimum_size.x < 420.0:
+		fails.append("MenuPanel Home harus punya lebar minimum 420")
+	var home_title := home.get_node_or_null("%Title") as Label
+	if home_title == null or home_title.theme_type_variation != &"HomeTitle":
+		fails.append("judul Home harus pakai variasi HomeTitle")
+	if home._save_info.theme_type_variation != &"Caption":
+		fails.append("SaveInfo Home harus pakai variasi Caption")
+	for label in ["Lanjut", "Mulai Baru", "Pengaturan", "Bantuan", "Keluar"]:
+		var btn: Button = home._buttons[label]
+		if btn.custom_minimum_size != Vector2(360, 42):
+			fails.append("tombol Home %s harus 360x42" % label)
+	if (home._buttons["Lanjut"] as Button).theme_type_variation != &"PrimaryButton":
+		fails.append("tombol Lanjut Home harus pakai variasi PrimaryButton")
 
 	# tanpa progress: Lanjut nonaktif
 	SaveManager.delete_save()
@@ -794,16 +824,20 @@ func _test_home(fails: Array[String]) -> void:
 	if MenuUI.home_mode:
 		fails.append("MenuUI.home_mode harus false setelah Home ditutup")
 
-	# Home versi asli: background map terpasang, Player dibuang, kamera di dalam map
+	# Home versi asli: background map terpasang, Player dibuang, kamera di dalam map,
+	# diorama HomePlayback (4 aktor dekorasi dari sprite Player, tanpa efek ke state game)
 	var home_bg = packed.instantiate()
 	home_bg.change_scene_allowed = false
 	home_bg.quit_allowed = false
 	add_child(home_bg)
+	var home_actors_ref: Array = []
 	if home_bg._world == null:
 		fails.append("Home harus memasang background map")
 	else:
 		if home_bg._world.get_node_or_null("Player") != null:
 			fails.append("Player harus dibuang dari background Home")
+		if home_bg._world.find_children("*", "Camera2D", true, false).size() > 0:
+			fails.append("background Home tidak boleh punya Camera2D selain HomeCamera")
 		if home_bg._camera == null:
 			fails.append("Home harus punya HomeCamera")
 		else:
@@ -811,7 +845,175 @@ func _test_home(fails: Array[String]) -> void:
 				fails.append("HomeCamera harus dapat bounds dari map")
 			elif not home_bg._camera.bounds.has_point(home_bg._camera.position):
 				fails.append("HomeCamera harus mulai di dalam bounds map (%s)" % str(home_bg._camera.position))
+			if home_bg._camera.get_parent() != home_bg:
+				fails.append("HomeCamera harus anak langsung HomeScreen")
+			if home_bg.get_viewport().get_camera_2d() != home_bg._camera:
+				fails.append("kamera aktif di Home harus HomeCamera")
+		var pb = home_bg._playback
+		if pb == null:
+			fails.append("Home harus memasang HomePlayback")
+		else:
+			pb.set_process(false)
+			home_actors_ref = pb.actors.duplicate()
+			if pb.actors.size() != 4:
+				fails.append("HomePlayback harus punya 4 aktor, dapat %d" % pb.actors.size())
+			if pb.fishers.size() != 2 or pb.walker == null or pb.idler == null:
+				fails.append("HomePlayback harus punya 1 walker, 2 fisher, 1 idler")
+			# Semua titik & jalur walker/idler harus di darat; pelampung harus jatuh di air
+			var land_points: Array = [pb.WALKER_START, pb.IDLER_HOME, pb.IDLER_SPOT]
+			var route_points: Array = [pb.WALKER_START]
+			for entry in pb.WALKER_ROUTE:
+				land_points.append(entry["pos"])
+				route_points.append(entry["pos"])
+			for spot in pb.FISHER_SPOTS:
+				land_points.append(spot["pos"])
+			for p in land_points:
+				if home_bg._world.is_water_at(p):
+					fails.append("titik aktor Home di air: %s" % str(p))
+			for i in route_points.size():
+				var a_pt: Vector2 = route_points[i]
+				var b_pt: Vector2 = route_points[(i + 1) % route_points.size()]
+				var seg_steps := int(ceil(a_pt.distance_to(b_pt) / 4.0))
+				for s in range(seg_steps + 1):
+					var sample: Vector2 = a_pt.lerp(b_pt, float(s) / maxf(float(seg_steps), 1.0))
+					if home_bg._world.is_water_at(sample):
+						fails.append("jalur walker Home lewat air: %s -> %s" % [str(a_pt), str(b_pt)])
+						break
+			var idler_steps := int(ceil(pb.IDLER_HOME.distance_to(pb.IDLER_SPOT) / 4.0))
+			for s in range(idler_steps + 1):
+				var sample: Vector2 = pb.IDLER_HOME.lerp(pb.IDLER_SPOT, float(s) / maxf(float(idler_steps), 1.0))
+				if home_bg._world.is_water_at(sample):
+					fails.append("jalur idler Home lewat air")
+					break
+			var cast_checks: Array = []
+			for entry in pb.WALKER_ROUTE:
+				if str(entry.get("act", "")) == "fish":
+					cast_checks.append(entry["pos"] + (entry["face"] as Vector2) * 30.0)
+			for spot in pb.FISHER_SPOTS:
+				cast_checks.append(spot["pos"] + (spot["face"] as Vector2) * 30.0)
+			for p in cast_checks:
+				if not home_bg._world.is_water_at(p):
+					fails.append("pelampung aktor Home harus jatuh di air: %s" % str(p))
+			# Aktor cuma visual: tanpa script Player/FishingMachine, kamera, fisika, grup player, tint
+			var player_script := load("res://Scripts/Player/Player.gd")
+			var fishing_script := load("res://Scripts/Fishing/FishingMachine.gd")
+			for actor in pb.actors:
+				if actor.is_in_group("player"):
+					fails.append("aktor Home tidak boleh masuk grup player")
+				if actor is CharacterBody2D:
+					fails.append("aktor Home tidak boleh CharacterBody2D (Player asli)")
+				if actor.get_script() == player_script or actor.get_script() == fishing_script:
+					fails.append("aktor Home tidak boleh memakai script Player/FishingMachine")
+				if actor.get_node_or_null("Camera2D") != null or actor.get_node_or_null("FishingMachine") != null:
+					fails.append("aktor Home tidak boleh punya Camera2D/FishingMachine")
+				if not actor.find_children("*", "Camera2D", true, false).is_empty():
+					fails.append("aktor Home tidak boleh punya Camera2D")
+				if not actor.find_children("*", "CollisionObject2D", true, false).is_empty():
+					fails.append("aktor Home tidak boleh punya fisika (CollisionObject2D)")
+				var spr := actor.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+				if spr == null or spr.sprite_frames == null:
+					fails.append("aktor Home harus punya AnimatedSprite2D + SpriteFrames")
+				elif not spr.sprite_frames.has_animation("fishing_right") or not spr.sprite_frames.has_animation("walk_left"):
+					fails.append("aktor Home harus memakai animasi asli Player")
+				if actor.modulate != Color.WHITE:
+					fails.append("aktor Home harus tanpa tint (modulate putih)")
+			# Simulasi playback 75 dtk: aktivitas jalan/mancing/mondar-mandir berjalan,
+			# tanpa menyentuh state game, tanpa UI, tanpa SFX, tanpa masuk air, kamera diam.
+			var coins_before := GameManager.coins
+			var bag_before := str(GameManager.bag)
+			var bait_before := GameManager.active_bait
+			var fishing_before := GameManager.fishing_active
+			var ui_before := GameManager.ui_open
+			var map_before := GameManager.current_map_id
+			var sfx_before := SFX.last_played
+			var cam_before: Vector2 = home_bg._camera.position
+			var walker_start: Vector2 = pb.walker.position
+			var seen_walker_moved := false
+			var seen_walker_fish := false
+			var seen_walker_nibble := false
+			var seen_walker_shop := false
+			var seen_walker_right_pond := false
+			var seen_fisher_nibble := [false, false]
+			var seen_bobber := false
+			var seen_idler_moved := false
+			var seen_water := false
+			var seen_ui := false
+			var dt := 1.0 / 30.0
+			for step in range(int(75.0 / dt)):
+				pb.advance(dt)
+				for actor in pb.actors:
+					if home_bg._world.is_water_at(actor.position):
+						seen_water = true
+				if pb.walker.position.distance_to(walker_start) > 8.0:
+					seen_walker_moved = true
+				if pb.walker.position.distance_to(Vector2(248, 168)) < 4.0:
+					seen_walker_shop = true
+				if pb.walker.position.distance_to(Vector2(728, 440)) < 4.0:
+					seen_walker_right_pond = true
+				if pb.walker.mode == pb.walker.Mode.FISH:
+					seen_walker_fish = true
+					if pb.walker.fish_phase == pb.walker.FishPhase.NIBBLE:
+						seen_walker_nibble = true
+				for fi in pb.fishers.size():
+					var fisher = pb.fishers[fi]
+					if fisher.mode == fisher.Mode.FISH and fisher.fish_phase == fisher.FishPhase.NIBBLE:
+						seen_fisher_nibble[fi] = true
+					if fisher.bobber_local() != Vector2.ZERO:
+						seen_bobber = true
+				if pb.idler.position.distance_to(pb.IDLER_HOME) > 8.0:
+					seen_idler_moved = true
+				if GameManager.ui_open or GameUI.hud.visible or GameUI.minigame.visible \
+						or GameUI.shop_visible() or GameUI.bag.visible:
+					seen_ui = true
+			if not seen_walker_moved:
+				fails.append("walker Home harus berjalan")
+			if not seen_walker_shop:
+				fails.append("walker Home harus mampir ke depan toko")
+			if not seen_walker_fish or not seen_walker_nibble:
+				fails.append("walker Home harus mancing sampai tanda !")
+			if not seen_walker_right_pond:
+				fails.append("walker Home harus sampai kolam kanan-bawah")
+			if not seen_fisher_nibble[0] or not seen_fisher_nibble[1]:
+				fails.append("2 pemancing diam Home harus mancing di kedua kolam")
+			if not seen_bobber:
+				fails.append("aktor mancing Home harus menampilkan pelampung")
+			if not seen_idler_moved:
+				fails.append("idler Home harus mondar-mandir di depan toko")
+			if seen_water:
+				fails.append("aktor Home tidak boleh masuk ke air")
+			if seen_ui:
+				fails.append("playback Home tidak boleh menampilkan HUD/UI apa pun")
+			if home_bg._camera.position != cam_before:
+				fails.append("HomeCamera tidak boleh ikut bergerak karena aktor")
+			if GameManager.coins != coins_before:
+				fails.append("playback Home tidak boleh mengubah koin")
+			if str(GameManager.bag) != bag_before:
+				fails.append("playback Home tidak boleh mengubah tas")
+			if GameManager.active_bait != bait_before:
+				fails.append("playback Home tidak boleh mengubah umpan aktif")
+			if GameManager.fishing_active != fishing_before:
+				fails.append("playback Home tidak boleh mengubah fishing_active")
+			if GameManager.ui_open != ui_before:
+				fails.append("playback Home tidak boleh mengubah ui_open")
+			if GameManager.current_map_id != map_before:
+				fails.append("playback Home tidak boleh mengubah current_map_id")
+			if SFX.last_played != sfx_before:
+				fails.append("playback Home harus senyap (SFX tidak boleh berbunyi)")
+			# stop() menghentikan tick aktor
+			pb.stop()
+			var stop_positions: Array = []
+			for actor in pb.actors:
+				stop_positions.append(actor.position)
+			pb.advance(1.0)
+			for i in pb.actors.size():
+				if pb.actors[i].position != stop_positions[i]:
+					fails.append("HomePlayback.stop() harus menghentikan gerak aktor")
+					break
 	home_bg.free()
+	for actor in home_actors_ref:
+		if is_instance_valid(actor):
+			fails.append("aktor Home harus ikut terhapus saat Home ditutup")
+			break
 	if not GameUI.hud.visible or MenuUI.home_mode:
 		fails.append("Home background harus memulihkan HUD & home_mode saat ditutup")
 
