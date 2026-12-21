@@ -625,9 +625,126 @@ func _test_menu(fails: Array[String]) -> void:
 	MenuUI.open_help()
 	if MenuUI.view != MenuUI.VIEW_HELP:
 		fails.append("open_help harus pindah ke view help")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL:
+		fails.append("bantuan harus membuka tab tutorial mancing")
+	var tutorial_tabs: Array = MenuUI.tutorial_tabs()
+	if tutorial_tabs.size() < 5:
+		fails.append("panel bantuan harus punya minimal 5 tutorial, dapat %d" % tutorial_tabs.size())
+	if not MenuUI._help_tab_buttons.has(MenuUI.HELP_TAB_CONTROLS):
+		fails.append("panel bantuan harus tetap punya tab Kontrol")
+	if MenuUI._help_tabs != null and MenuUI._help_tabs.get_child_count() != tutorial_tabs.size() + 1:
+		fails.append("jumlah tombol tab harus = semua tutorial + Kontrol")
+	var tutorial_tokens := {
+		MenuUI.HELP_TAB_TUTORIAL: ["[F]", "!"],
+		MenuUI.HELP_TAB_BASICS: ["[WASD]", "[F]", "[B]", "[Esc]"],
+		MenuUI.HELP_TAB_BAG: ["[B]", "[E]", "Buang 1"],
+		MenuUI.HELP_TAB_SHOP: ["[Q]", "[R]", "[-]", "[+]", "[Enter]", "[F]", "[Esc]"],
+		MenuUI.HELP_TAB_UNLOCK: ["[F]", "2.000", "5.000"],
+	}
+	var tutorial_state_before := {
+		"coins": GameManager.coins,
+		"bag": GameManager.bag.duplicate(true),
+		"active_bait": GameManager.active_bait,
+		"unlocked": GameManager.unlocked_maps.duplicate(true),
+		"map": GameManager.current_map_id,
+		"fishing_active": GameManager.fishing_active,
+		"ui_open": GameManager.ui_open,
+	}
+	var last_sfx := str(SFX.last_played)
+	for tab_v in tutorial_tabs:
+		var tab := str(tab_v)
+		MenuUI._show_help_tab(tab)
+		if MenuUI.help_tab() != tab:
+			fails.append("tab tutorial '%s' harus aktif setelah dipilih" % tab)
+		var demo: TutorialDemoBase = MenuUI.tutorial_demo(tab)
+		if demo == null:
+			fails.append("tab tutorial '%s' harus punya demo" % tab)
+			continue
+		if MenuUI._tutorial_demo != demo:
+			fails.append("demo aktif tab '%s' harus menunjuk ke demo tab itu" % tab)
+		if not demo.has_sprite():
+			fails.append("demo tutorial '%s' harus memakai sprite Player" % tab)
+		if not MenuUI._help_tab_pages.has(tab) or not (MenuUI._help_tab_pages[tab] as Control).visible:
+			fails.append("halaman tutorial '%s' harus terlihat" % tab)
+		if not MenuUI._help_tutorial.visible or MenuUI._help_controls.visible:
+			fails.append("tab tutorial '%s' harus menyembunyikan tabel Kontrol" % tab)
+		if not demo.is_running():
+			fails.append("demo tutorial '%s' harus berjalan saat tab aktif" % tab)
+		for other_v in tutorial_tabs:
+			var other := str(other_v)
+			if other == tab:
+				continue
+			var od: TutorialDemoBase = MenuUI.tutorial_demo(other)
+			if od != null and od.is_running():
+				fails.append("demo tutorial '%s' harus berhenti saat tab '%s' aktif" % [other, tab])
+		var step_texts: Array = demo.step_texts()
+		if MenuUI._tutorial_step_labels.size() != step_texts.size():
+			fails.append("jumlah label langkah tab '%s' harus sama dengan fase demo" % tab)
+		else:
+			for i in step_texts.size():
+				var step_label := MenuUI._tutorial_step_labels[i] as Label
+				if step_label == null or step_label.text != str(step_texts[i]):
+					fails.append("label langkah %d tab '%s' harus sesuai teks tutorial" % [i + 1, tab])
+		if demo.step_count() != step_texts.size() or demo.phase_labels().size() != step_texts.size():
+			fails.append("fase/label demo '%s' harus sama banyak dengan langkah" % tab)
+		var tutorial_text := MenuUI.tutorial_text_for(tab)
+		if MenuUI.tutorial_text() != tutorial_text:
+			fails.append("tutorial_text() harus mengembalikan langkah tab aktif '%s'" % tab)
+		for token in tutorial_tokens.get(tab, []):
+			if not tutorial_text.contains(str(token)):
+				fails.append("teks tutorial '%s' harus menyebut %s" % [tab, str(token)])
+		demo.restart()
+		demo.set_running(true)
+		var seen_steps := {}
+		var total_seconds := 0.0
+		for seconds in demo.phase_seconds():
+			total_seconds += float(seconds)
+		for i in range(int(ceil(total_seconds / 0.1)) + 8):
+			demo.advance(0.1)
+			seen_steps[demo.active_step()] = true
+		if seen_steps.size() != step_texts.size():
+			fails.append("animasi tutorial '%s' harus melewati semua langkah (%d/%d)" % [tab, seen_steps.size(), step_texts.size()])
+		if demo.phase_label() == "":
+			fails.append("demo tutorial '%s' harus punya label fase aktif" % tab)
+		MenuUI._on_tutorial_restart(tab)
+		if demo.active_step() != 0:
+			fails.append("Putar ulang tutorial '%s' harus kembali ke langkah 1" % tab)
+		if not demo.is_running():
+			fails.append("demo tutorial '%s' harus berjalan lagi setelah Putar ulang" % tab)
+	if str(SFX.last_played) != last_sfx:
+		fails.append("semua animasi tutorial tidak boleh memutar SFX")
+	var tutorial_state_after := {
+		"coins": GameManager.coins,
+		"bag": GameManager.bag.duplicate(true),
+		"active_bait": GameManager.active_bait,
+		"unlocked": GameManager.unlocked_maps.duplicate(true),
+		"map": GameManager.current_map_id,
+		"fishing_active": GameManager.fishing_active,
+		"ui_open": GameManager.ui_open,
+	}
+	if tutorial_state_after != tutorial_state_before:
+		fails.append("semua animasi tutorial tidak boleh mengubah state game")
+	MenuUI._show_help_tab(MenuUI.HELP_TAB_CONTROLS)
+	if not MenuUI._help_controls.visible or MenuUI._help_tutorial.visible:
+		fails.append("tab Kontrol harus menampilkan tabel kontrol")
+	if not MenuUI.help_text().contains("[WASD]"):
+		fails.append("tab Kontrol harus tetap berisi kontrol lama")
+	for tab_v in tutorial_tabs:
+		var demo_k: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
+		if demo_k != null and demo_k.is_running():
+			fails.append("semua demo tutorial harus berhenti saat tab Kontrol aktif")
+	MenuUI._show_help_tab(MenuUI.HELP_TAB_TUTORIAL)
+	if not MenuUI._help_tutorial.visible or MenuUI._help_controls.visible:
+		fails.append("tab Tutorial harus menampilkan animasi + langkah")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL or MenuUI._tutorial_demo == null or not MenuUI._tutorial_demo.is_running():
+		fails.append("kembali ke tab Tutorial harus menjalankan demo mancing lagi")
 	MenuUI._unhandled_input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_PAUSE:
 		fails.append("[Esc] di bantuan harus balik ke panel jeda")
+	for tab_v in tutorial_tabs:
+		var demo_c: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
+		if demo_c != null and demo_c.is_running():
+			fails.append("animasi tutorial '%s' harus berhenti saat panel bantuan ditutup" % str(tab_v))
 
 	# tombol Simpan: simpan + status label
 	SaveManager.save_on_exit = false
@@ -787,9 +904,19 @@ func _test_home(fails: Array[String]) -> void:
 	(home._buttons["Bantuan"] as Button).pressed.emit()
 	if MenuUI.view != MenuUI.VIEW_HELP:
 		fails.append("tombol Bantuan Home harus membuka panel bantuan")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL or MenuUI._tutorial_demo == null:
+		fails.append("Bantuan dari Home harus membuka tutorial mancing")
+	if MenuUI._help_tabs.get_child_count() != MenuUI.tutorial_tabs().size() + 1:
+		fails.append("Bantuan dari Home harus menampilkan semua tab tutorial + Kontrol")
+	if MenuUI._tutorial_demo != null and not MenuUI._tutorial_demo.is_running():
+		fails.append("animasi tutorial dari Home harus langsung berjalan")
 	MenuUI._unhandled_input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_NONE or get_tree().paused:
 		fails.append("[Esc] di bantuan Home harus menutup panel tanpa pause")
+	for tab_v in MenuUI.tutorial_tabs():
+		var hd: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
+		if hd != null and hd.is_running():
+			fails.append("animasi tutorial '%s' harus berhenti setelah Bantuan Home ditutup" % str(tab_v))
 
 	# Mulai Baru: baru reset setelah konfirmasi
 	GameManager.coins = 999
@@ -1873,6 +2000,35 @@ func _run_interactive() -> void:
 	MenuUI.open_help()
 	await tree.process_frame
 	_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP)
+	if MenuUI._panel.size.x > MenuUI.PANEL_W + 1.0:
+		fails.append("panel bantuan tidak boleh melebar melebihi %.0f px karena tab (dapat %.1f)" % [MenuUI.PANEL_W, MenuUI._panel.size.x])
+	var tabs_rect: Rect2 = MenuUI._help_tabs.get_global_rect()
+	for key in MenuUI._help_tab_buttons:
+		var tb := MenuUI._help_tab_buttons[key] as Button
+		if tb == null or tb.size.x <= 0.0 or tb.size.y <= 0.0:
+			fails.append("tombol tab bantuan '%s' harus punya ukuran" % str(key))
+			continue
+		var br: Rect2 = tb.get_global_rect()
+		if br.position.x < tabs_rect.position.x - 1.0 or br.end.x > tabs_rect.end.x + 1.0:
+			fails.append("tombol tab bantuan '%s' keluar dari baris tab" % str(tb.text))
+	for tab_v in MenuUI.tutorial_tabs():
+		var tab := str(tab_v)
+		MenuUI._show_help_tab(tab)
+		await tree.process_frame
+		_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP + ":" + tab)
+		if MenuUI._panel.size.x > MenuUI.PANEL_W + 1.0:
+			fails.append("panel bantuan tab '%s' tidak boleh melebar melebihi %.0f px (dapat %.1f)" % [tab, MenuUI.PANEL_W, MenuUI._panel.size.x])
+		var demo_l: TutorialDemoBase = MenuUI.tutorial_demo(tab)
+		if demo_l == null:
+			fails.append("demo tab '%s' harus ada saat layout check" % tab)
+		elif demo_l.size.x <= 0.0 or demo_l.size.y <= 0.0 or demo_l.size.x > vp_size.x or demo_l.size.y > vp_size.y:
+			fails.append("ukuran demo tab '%s' harus valid di dalam layar, dapat %s" % [tab, str(demo_l.size)])
+		var page_l := MenuUI._help_tab_pages.get(tab) as Control
+		if page_l != null and page_l.size.x <= 0.0:
+			fails.append("halaman tutorial '%s' harus punya ukuran" % tab)
+	MenuUI._show_help_tab(MenuUI.HELP_TAB_CONTROLS)
+	await tree.process_frame
+	_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP + ":controls")
 	MenuUI.close()
 	if MenuUI.is_open() or tree.paused:
 		fails.append("menu jeda harus tertutup & unpause setelah layout check")
