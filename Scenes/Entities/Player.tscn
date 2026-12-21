@@ -5,10 +5,16 @@
 [ext_resource type="Script" uid="uid://dkef6kci6u20p" path="res://Scripts/Player/CameraZoom.gd" id="3_zoom"]
 [ext_resource type="Texture2D" uid="uid://c2kyj855oj0kn" path="res://Assets/Sprites/Chara/mancing left (1).png" id="4_crkm8"]
 [ext_resource type="Texture2D" uid="uid://dpwyxg3gncohe" path="res://Assets/Sprites/Chara/Walk back (2).png" id="4_qkam4"]
+[ext_resource type="Texture2D" uid="uid://b65228kb1tufy" path="res://Assets/Sprites/Chara/mancing front (1).png" id="4_w67ft"]
 [ext_resource type="Texture2D" uid="uid://ba6yyq8c6m3sf" path="res://Assets/Sprites/Chara/mancing right (1).png" id="5_j230w"]
 [ext_resource type="Texture2D" uid="uid://f6wt80w1jklq" path="res://Assets/Sprites/Chara/Walk back (4).png" id="5_w67ft"]
+[ext_resource type="Texture2D" uid="uid://dg64ps41b2ak8" path="res://Assets/Sprites/Chara/mancing back(1).png" id="7_7n4p1"]
 [ext_resource type="Texture2D" uid="uid://cu86c3s7g701c" path="res://Assets/Sprites/Chara/Walk front (4).png" id="8_0aity"]
+[ext_resource type="Texture2D" uid="uid://c4i303ybbocqq" path="res://Assets/Sprites/Chara/Walk back (1).png" id="8_hgdn8"]
 [ext_resource type="Texture2D" uid="uid://dcfqkvpjwem0l" path="res://Assets/Sprites/Chara/Walk front (2).png" id="9_hgdn8"]
+[ext_resource type="Texture2D" uid="uid://blrpnflf1lwiq" path="res://Assets/Sprites/Chara/Walk front (1).png" id="9_t6xah"]
+[ext_resource type="Texture2D" uid="uid://bk344iqxpul1v" path="res://Assets/Sprites/Chara/idle left.png" id="10_yheof"]
+[ext_resource type="Texture2D" uid="uid://bfa5640j7uau8" path="res://Assets/Sprites/Chara/idle right.png" id="11_ejhnn"]
 [ext_resource type="Texture2D" uid="uid://dhh6hp1k0psn4" path="res://Assets/Sprites/Chara/Walk left (1).png" id="11_yheof"]
 [ext_resource type="Texture2D" uid="uid://fdv1xpgxg070" path="res://Assets/Sprites/Chara/Walk left (4).png" id="12_ejhnn"]
 [ext_resource type="Texture2D" uid="uid://g7tni6kcg3ts" path="res://Assets/Sprites/Chara/Walk left (3).png" id="13_cd6b6"]
@@ -22,13 +28,24 @@
 size = Vector2(16, 16)
 
 [sub_resource type="RectangleShape2D" id="shape_interact"]
-size = Vector2(11, 16)
+size = Vector2(16, 16)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_7n77a"]
 animations = [{
-"frames": [],
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("7_7n4p1")
+}],
 "loop": 1,
-"name": &"default",
+"name": &"fishing_back",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_w67ft")
+}],
+"loop": 1,
+"name": &"fishing_front",
 "speed": 5.0
 }, {
 "frames": [{
@@ -45,6 +62,38 @@ animations = [{
 }],
 "loop": 1,
 "name": &"fishing_right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("8_hgdn8")
+}],
+"loop": 1,
+"name": &"idle_back",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("9_t6xah")
+}],
+"loop": 1,
+"name": &"idle_front",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("10_yheof")
+}],
+"loop": 1,
+"name": &"idle_left",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("11_ejhnn")
+}],
+"loop": 1,
+"name": &"idle_right",
 "speed": 5.0
 }, {
 "frames": [{
@@ -114,7 +163,6 @@ shape = SubResource("shape_body")
 collision_mask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea" unique_id=594432726]
-position = Vector2(-2.5, 0)
 shape = SubResource("shape_interact")
 
 [node name="FishingMachine" type="Node2D" parent="." unique_id=1032641963]
@@ -127,4 +175,4 @@ script = ExtResource("3_zoom")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1879188676]
 sprite_frames = SubResource("SpriteFrames_7n77a")
-animation = &"fishing_right"
+animation = &"idle_right"
