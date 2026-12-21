@@ -20,7 +20,7 @@ const GRAVITY_ACCEL := 480.0
 const BAR_MAX_SPEED := 220.0
 ## Gerak ikan: liar seperti versi awal, tapi turunnya diperlambat (tidak langsung drop).
 const FISH_SPEED_MIN := 60.0
-const FISH_SPEED_RANGE := 180.0
+const FISH_SPEED_RANGE := 200.0
 const FISH_DOWN_FACTOR := 0.5
 
 var _item_id := ""
