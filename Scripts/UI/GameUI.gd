@@ -36,7 +36,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cancel_fishing") and shop.visible:
 		shop.close()
-		SFX.play("ui")
 		get_viewport().set_input_as_handled()
 	elif bag.visible:
 		if event.is_action_pressed("equip_toggle"):

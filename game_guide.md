@@ -19,10 +19,11 @@ AI Agent must configure and use the following exact input actions:
 | `toggle_bag` | `B` | Opens or closes the 15-slot Bag (Inventory) UI overlay. |
 | `equip_toggle` | `E` | Saat **Tas terbuka**: pasang/lepas umpan di slot terpilih (`BagUI.toggle_selected_bait`). Ikan & pancingan diabaikan — pancingan otomatis aktif. |
 | `minigame_reel` | `F`, `Space`, or `Left Click` | Holds the green catch bar up during the Stage 3 fishing minigame. |
-| `cancel_fishing` | `Esc` | Membatalkan mancing di state mana pun (CAST_IDLE / STRIKE_MINIGAME). Batal sebelum tahap Strike **tidak** memotong umpan; batal saat minigame menutup UI minigame dan umpan yang sudah terpakai tetap terpakai. Saat tidak mancing: menutup Tas atau Toko yang sedang terbuka. |
+| `cancel_fishing` | `Esc` | Membatalkan mancing di state mana pun (CAST_IDLE / STRIKE_MINIGAME). Batal sebelum tahap Strike **tidak** memotong umpan; batal saat minigame menutup UI minigame dan umpan yang sudah terpakai tetap terpakai. Saat tidak mancing: menutup Tas atau Toko yang sedang terbuka. Saat benar-benar senggang: membuka/menutup **menu jeda** (`MenuUI`, Revisi 15) — lihat §7.E. Di Home: hanya menutup panel Pengaturan/Bantuan, tidak membuka menu jeda. |
 | `shop_tab_buy` / `shop_tab_sell` | `Q` / `R` | Saat **Toko terbuka**: pindah tab Beli (`Q`) / Jual (`R`). |
 | `shop_action` | `Enter` / `KP Enter` | Saat **Toko terbuka**: jalankan aksi `Beli`/`Jual` sesuai stepper (diabaikan kalau tombol aksi disabled). |
 | `zoom_in` / `zoom_out` | Scroll mouse / `=` `-` | Zoom kamera (default 2.0×, rentang 1.5×–3.0×). |
+| `save_manual` / `load_manual` | `F5` / `F9` | Simpan / muat progress (`SaveManager`). `[F9]` ditolak (muncul toast) saat sedang mancing atau ada UI tas/toko/minigame terbuka. Autosave tetap jalan sendiri, jadi `[F5]` hanya untuk memaksa simpan. |
 
 ---
 
@@ -31,7 +32,7 @@ All code and scenes generated must adhere to the following project layout:
 ```text
 res://
 ├── Assets/
-│   ├── Audio/          # SFX (splash, reel, UI, coin) & BGM
+│   ├── Audios/         # SFX (cast/splash/bite/reel/catch/escape/ui/coin), VO toko & BGM
 │   ├── Fonts/          # Pixel fonts
 │   ├── Sprites/        # Characters, fish icons, bait, trash, UI elements
 │   └── Tilemaps/       # Tileset textures
@@ -72,16 +73,17 @@ res://
 Requires a Fishing Rod and an unlocked map (`GameManager.is_map_unlocked(map_id)`). Mancing **hanya** bisa dimulai saat berdiri di dalam `FishingZone` (Area2D) dan menekan `F` (`interact`). Selama mancing aktif, gerakan Player terkunci, tas (`B`) diblok, dan `Esc` (`cancel_fishing`) membatalkan mancing. Setelah `F` ditekan, jalankan state machine berikut:
 1. **Stage 1: Cast / Menunggu (`CAST_IDLE`)**
    * Bobber floats in the water. Tunggu timer acak **2.0-3.0 detik** (`CAST_WAIT_MIN` / `CAST_WAIT_MAX`).
-    * Tekan `F` saat menunggu hanya memunculkan notifikasi "Tunggu ikannya menggigit...".
-    * `Esc` saat menunggu membatalkan mancing **tanpa** memotong umpan.
+	* SFX `cast` saat lempar, lalu `splash` ±0,6 detik kemudian (bobber mendarat).
+	* Tekan `F` saat menunggu hanya memunculkan notifikasi "Tunggu ikannya menggigit...".
+	* `Esc` saat menunggu membatalkan mancing **tanpa** memotong umpan.
 2. **Stage 2: Nibble / Warning (`NIBBLE_WARNING`)**
-    * Setelah timer habis, tanda `!` muncul di atas bobber dan SFX splash diputar.
-    * Pemain punya waktu acak **1.0-1.5 detik** (`NIBBLE_MIN` / `NIBBLE_MAX`) untuk menekan `F`.
-    * Tekan `F` dalam jendela ini untuk mengait ikan dan masuk Stage 3. Gagal menekan sampai timer habis = ikan lepas, kembali `IDLE`, umpan tidak dikonsumsi.
-    * `Esc` membatalkan tanpa konsumsi umpan.
+	* Setelah timer habis, tanda `!` muncul di atas bobber dan SFX `bite` diputar.
+	* Pemain punya waktu acak **1.0-1.5 detik** (`NIBBLE_MIN` / `NIBBLE_MAX`) untuk menekan `F`.
+	* Tekan `F` dalam jendela ini untuk mengait ikan dan masuk Stage 3. Gagal menekan sampai timer habis = ikan lepas (SFX `escape`), kembali `IDLE`, umpan tidak dikonsumsi.
+	* `Esc` membatalkan tanpa konsumsi umpan.
 3. **Stage 3: Strike / Minigame (`STRIKE_MINIGAME`)**
-    * Setelah `F` berhasil di Stage 2, minigame terbuka (`SignalBus.minigame_start`).
-    * **Bait Consumption Rule:** 1 unit umpan aktif langsung dikonsumsi saat Stage 3 mulai, walau pemain menang, kalah, atau membatalkan minigame (`Esc`). Jika stok habis, umpan otomatis nonaktif.
+	* Setelah `F` berhasil di Stage 2, minigame terbuka (`SignalBus.minigame_start`).
+	* **Bait Consumption Rule:** 1 unit umpan aktif langsung dikonsumsi saat Stage 3 mulai, walau pemain menang, kalah, atau membatalkan minigame (`Esc`). Jika stok habis, umpan otomatis nonaktif.
    * **Minigame Gameplay (Stardew Valley Style):**
 	 * A vertical UI bar containing a player-controlled green catch bar and an erratic fish icon.
 	 * Holding `minigame_reel` moves the green bar up; releasing lets gravity pull it down.
@@ -172,7 +174,7 @@ Each rarity tier contains 2 distinct fish species (50/50 split when a rarity tie
   - **Beli** berhasil: koin berkurang, stok masuk tas, notifikasi `Beli <nama> xN`, SFX `coin`. **Jual** berhasil: stok berkurang, koin bertambah, notifikasi `Jual <nama> xN +N koin`, SFX `coin`.
   - Tab **Beli** menjual umpan & pancingan; tab **Jual** menjual ikan dari tas (harga > 0).
 - **Dialog keeper (Revisi 7):** default `"welcomeeee!!"` dari `ShopZone.hello_lines`. Beli berhasil → `"mantep, beli lagi ya ntar"` (`buy_lines`); jual berhasil → `"bagus nih tangkepannya"` (`sell_lines`). Pindah tab **tidak** mengubah dialog. Dialog transien balik ke default otomatis setelah **3,5 dtk** (`LINE_HOLD_TIME`) selama toko masih terbuka. Tutup toko langsung tanpa dialog perpisahan; buka lagi selalu mulai dari default. `random_line(kind)` tetap ada (bisa multi-line lewat Inspector).
-- **VO hook:** `SFX.play("vo_shop_hello"/"vo_shop_buy"/"vo_shop_sell", -4.0)` — diputar saat dialog berubah dari default (anti-spam); file belum ada = silent.
+- **VO hook:** `SFX.play("vo_shop_hello"/"vo_shop_buy"/"vo_shop_sell")` — diputar saat dialog berubah dari default (anti-spam); `vo_shop_bye` diputar sekali saat toko ditutup. File: `Assets/Audios/shop_welcome.wav` / `shop_buy.wav` / `shop_sell.wav` / `shop_comeback.wav`; level & offset senyap diatur di tabel `SFX.TRACKS`. Pindah tab `[Q]`/`[R]` (dan klik tab) memutar SFX `ui`.
 - Buka peta **tidak** dilakukan di toko — unlock area berbayar lewat `UnlockBooth` (loket) masing-masing di map.
 - **`F` atau `Esc`** menutup toko; umpan dipasang/lepas di dalam Tas (`B` → `E` pada slot umpan terpilih, klik baris umpan, atau tombol `Pakai`/`Lepas`); pancingan otomatis aktif.
 
@@ -198,9 +200,60 @@ Players can buy bait at the shop (interacted via `F`) and activate it via the Ba
 
 - **Start kit pemain baru** (`GameManager.START_COINS`, `START_BAIT`, `START_BAIT_QTY`): **50 koin** + **10 Bobber** di tas; `rod_basic` di tas → otomatis jadi rod aktif (pancingan tidak perlu equip).
 - Umpan awal **tidak** auto-aktif — pemain membuka tas (`B`) lalu tekan `E` pada slot Bobber (atau klik baris Bobber di ringkasan umpan / tombol `Pakai`). Boleh juga memancing tanpa umpan.
-- **Belum ada sistem save/load.** Semua state (`coins`, `bag`, `active_bait`, `unlocked_maps`) hanya ada di memori `GameManager`. Setiap kali game dijalankan ulang (F5 / stop lalu run), pemain kembali ke start kit ini. Pindah scene dalam satu sesi tidak me-reset.
+- **Save otomatis (Revisi 14).** State (`coins`, `bag`, `active_bait`, `unlocked_maps`) disimpan ke `user://save.json` lewat autoload `SaveManager` — lihat §7.D. Pindah scene dalam satu sesi tetap tidak me-reset; mulai baru = hapus save / `SaveManager.reset_to_new_game()`.
 - Koin didapat dari tab **Jual** di toko (harga jual ikan di §6.B; `Can` = 0 koin) dan dipakai untuk umpan, `rod_pro` (1.000 koin), serta unlock area lewat loket (`map_2` 2.000, `map_3` 5.000).
 - `HUD.gd` sekarang mengisi label koin dari `GameManager.coins` saat `_ready()` supaya 50 koin awal langsung tampil.
+
+### D. Save/Load (Revisi 14)
+
+Progress pemain sekarang tersimpan otomatis di `user://save.json` (Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\save.json`). Semua logika ada di autoload baru **`SaveManager`** (`Scripts/Autoload/SaveManager.gd`) — `GameManager.gd`, `GameUI.gd`, `Player.gd`, logic mancing, toko, tas, map, dan HUD **tidak disentuh**.
+
+| Hal | Detail |
+| :--- | :--- |
+| **Yang disimpan** | `version`, `coins`, `bag` (`[{item_id, quantity}]`), `active_bait`, `unlocked_maps` |
+| **Yang TIDAK disimpan** | posisi pemain, `current_map_id`, state mancing/minigame, dialog toko, isi UI |
+| **Kapan ditulis** | (1) autosave tiap state berubah — dengar `coins_updated`/`bag_updated`/`equipped_slots_updated`/`map_unlocked`, tulis **sekali per frame**; (2) `[F5]` manual; (3) saat keluar (`NOTIFICATION_WM_CLOSE_REQUEST` + `_exit_tree` kalau masih ada perubahan) |
+| **Kapan dibaca** | saat startup: `GameManager._ready()` beri start kit → `SaveManager._ready()` memuat save dan menimpa state (autoload `SaveManager` urut **sebelum** `SFX`/`GameUI`, jadi HUD/tas langsung benar). Tanpa file = start kit + save awal; file rusak = backup `save.json.bak` lalu mulai dari start kit |
+| **`[F9]` manual** | hanya saat tidak mancing & tidak ada UI terbuka (toast "Tutup tas/toko & selesaikan mancing dulu"). Setelah load, sinyal state dipancarkan ulang supaya HUD/tas ikut segar |
+| **Keamanan file** | tulis ke `save.json.tmp` lalu rename → file lama tidak korup kalau proses mati di tengah tulis |
+| **Validasi load** | `version` harus 1; `coins` angka ≥ 0; `bag` array of dict, `item_id` harus ada di `DataManager.FISH/RODS/BAITS`, `quantity` > 0 dan dimasukkan lewat `GameManager.add_item()` (stack + 15 slot dirapikan otomatis); `active_bait` harus umpan valid yang stoknya > 0; `unlocked_maps` hanya key `DataManager.MAPS` dan `map_1` selalu true. Field aneh/tak dikenal diabaikan, tidak crash |
+| **API** | `save_game(manual)`, `load_game(manual)`, `has_save()`, `delete_save()`, `reset_to_new_game()`, `mark_started()`, `has_progress` — dipakai menu Home ("Lanjut"/"Mulai Baru", §7.F) dan menu jeda |
+| **Tes** | `SaveManager` mendeteksi run **headless** (atau argumen `-- --smoke-save`) → otomatis pakai `user://save_smoke_test.json` + autosave mati, jadi `smoke.tscn` tidak pernah membaca/menulis save pemain asli |
+
+### E. Menu Jeda, Pengaturan & Bantuan (Revisi 15)
+
+Menu jeda dibuka dengan `[Esc]` **hanya saat pemain senggang** (tidak mancing, tidak ada tas/toko/minigame terbuka). Seluruh UI dibuat dari kode di autoload baru **`MenuUI`** (`Scripts/UI/MenuUI.gd`, CanvasLayer layer 10, `PROCESS_MODE_ALWAYS`). Tidak ada satu baris pun di `GameManager.gd`, `GameUI.gd`, `HUD.gd`, `Player.gd`, map, `Scenes/`, `Scripts/World/`, maupun logic mancing/toko/tas yang berubah.
+
+| Hal | Detail |
+| :--- | :--- |
+| **Isi menu** | `Lanjut` · `Pengaturan` · `Bantuan` · `Simpan [F5]` · `Kembali ke Home` · `Keluar Game` |
+| **Pause** | `get_tree().paused = true` → gerak/mancing/UI berhenti. Audio tetap jalan karena autoload `SFX` = `PROCESS_MODE_ALWAYS` (tanpa itu BGM ikut mati saat pause) |
+| **Urutan `[Esc]` (tidak diubah)** | (1) mancing aktif → `Player` membatalkan mancing; (2) tas/toko terbuka → `GameUI` menutupnya; (3) minigame terbuka → menu tidak bisa dibuka; (4) senggang → menu jeda terbuka; `[Esc]` lagi / tombol `Lanjut` → tutup + unpause. `MenuUI` sengaja **tidak** menandai input sebagai handled saat guard aktif, jadi handler lama tetap menerima `Esc` |
+| **`Pengaturan`** | slider Volume Musik / SFX (0–100, apply langsung ke `AudioServer`) + toggle layar penuh. **Master sengaja tidak diekspos** supaya volume tidak turun dua kali. Semua perubahan langsung disimpan ke `user://settings.cfg`. `[Esc]`/`Kembali` di sub-panel balik ke panel jeda |
+| **`Bantuan`** | tabel kontrol `[WASD]` `[F]` `[B]` `[E]` `[Q]`/`[R]` `[Enter]` `[F5]`/`[F9]` `[Esc]` + 4 langkah mancing/minigame (konstanta `MenuUI.HELP_LINES`, mudah diedit) |
+| **`Simpan`** | `SaveManager.save_game(true)` lalu status "Game tersimpan" muncul di panel |
+| **`Keluar Game`** | simpan dulu (`SaveManager.save_game(false)`) baru `get_tree().quit()`. Tes mematikan `MenuUI.quit_allowed` supaya run otomatis tidak ikut keluar |
+| **`Kembali ke Home`** | simpan dulu (`SaveManager.save_game(false)`), tutup menu + unpause, lalu pindah ke `Scenes/UI/HomeScreen.tscn`. Tes mematikan `MenuUI.change_scene_allowed` |
+| **Audio bus baru** | autoload `SettingsManager` membuat bus `Music` (BGM) dan `SFX` (one-shot/VO/langkah kaki) saat runtime — project ini sebelumnya cuma punya `Master`. `SFX.gd` mengarahkan tiap player ke bus yang benar (fallback ke `Master` kalau bus tidak ada) dan menambah `bus_of(key)` untuk tes. Tidak perlu file bus layout |
+| **File & default** | `user://settings.cfg` (`[audio] music/sfx` 0..1, `[display] fullscreen`). Default **Music 85% / SFX 90%**, windowed, Master tetap 0 dB. Nilai aneh di file (tipe salah / di luar 0..1) diabaikan atau di-clamp, bukan crash; field `master` lama diabaikan. `SettingsManager.reset_defaults()` untuk kembali ke default |
+| **Isolasi tes** | run **headless** (atau `-- --smoke-save`) memakai `user://settings_smoke_test.cfg` dan **tidak** mengubah window, jadi setting pemain asli aman |
+| **API** | `MenuUI.open()`, `close()`, `is_open()`, `open_settings(back_to_pause)`, `open_help(back_to_pause)`, `quit_game()`, `go_home()`, `has_button(text)`, `help_text()`; `SettingsManager.set_volume(bus, v)`, `get_volume(bus)`, `set_fullscreen(b)`, `is_fullscreen()`, `load_settings()`, `save_settings()`, `reset_defaults()` |
+
+### F. Home Screen (Revisi 16)
+
+Main scene sekarang `Scenes/UI/HomeScreen.tscn` (`project.godot` → `run/main_scene`). Isinya judul + tombol **Lanjut · Mulai Baru · Pengaturan · Bantuan · Keluar**, dengan background `Scene/Map/map_main.tscn` yang di-`instantiate()` apa adanya dan dikamera-i otomatis (`HomeCamera`). Map, `Scripts/World/*`, `Player.gd/.tscn`, `HUD.gd`, `GameUI.gd`, `GameManager.gd`, dan logic mancing **tidak diedit**.
+
+| Hal | Detail |
+| :--- | :--- |
+| **Background** | map di-instance sebagai dekorasi. Node `Player` dibuang **sebelum** masuk tree (tanpa `_ready`, grup, input, fisika), lalu `HomeCamera` menyusuri `MapMain.get_world_rect()` (grup `map_bounds`) bolak-balik diagonal. Konstanta `ZOOM_LEVEL` 2.0 / `TRAVEL_SECONDS` 32 / `MARGIN` 56 gampang diubah; `sample_position(t)` fungsi murni supaya bisa dites |
+| **Kamera aman** | `clamp_inside()` menahan tampilan kamera di dalam rect map; kalau map lebih kecil dari layar, kamera ditaruh di tengah. Bounds dihitung dari `GroundLayer`, jadi map boleh diperluas tanpa ubah Home |
+| **`Lanjut`** | masuk ke map tanpa reset state. Nonaktif kalau `SaveManager.has_progress == false` (save awal otomatis saat pertama boot tidak dihitung sebagai progress) |
+| **`Mulai Baru`** | `ConfirmationDialog` "Hapus progress sekarang dan mulai dari awal?" → `delete_save()` + `reset_to_new_game()` + `save_game(false)` lalu masuk map. Klik tombol saja tidak menghapus apa pun sebelum konfirmasi |
+| **`Pengaturan` / `Bantuan`** | buka panel `MenuUI` yang sama dengan `back_to_pause = false`; `[Esc]` menutup panel, **tidak** membuka menu jeda (di Home `MenuUI.home_mode = true`) |
+| **`Keluar`** | simpan state terakhir lalu `get_tree().quit()` (tes: `HomeScreen.quit_allowed = false`) |
+| **HUD** | `GameUI.hud` disembunyikan saat Home tampil dan dipulihkan di `_exit_tree()`, jadi HUD/`GameUI` tetap dipakai saat masuk map. `HUD.gd` tidak disentuh |
+| **`SaveManager.has_progress`** | `true` kalau save sudah ada saat boot, pemain pernah masuk game (`mark_started()`), atau save/load terjadi setelah boot. `delete_save()` mengembalikannya ke `false`. Dipakai tombol `Lanjut` |
+| **Tes** | `build_background=false` + `change_scene_allowed=false` + `quit_allowed=false` supaya smoke test tidak mengubah scene global; ada tes tambahan yang menyalakan background untuk memastikan map terpasang, `Player` benar-benar dibuang, dan kamera mulai di dalam bounds |
 
 ---
 
@@ -214,7 +267,7 @@ Players can buy bait at the shop (interacted via `F`) and activate it via the Ba
 
 ## 9. Placeholder Assets — Where to Swap in Your Own Art
 
-Semua aset visual/audio saat ini **placeholder** (kotak/label berwarna + shape bawaan Godot, tanpa file gambar/audio tambahan). Ganti dengan asetmu sendiri di lokasi berikut:
+Semua aset visual saat ini masih **placeholder** (kotak/label berwarna + shape bawaan Godot); audio gameplay sudah memakai file asli (lihat tabel Audio di bawah). Ganti dengan asetmu sendiri di lokasi berikut:
 
 | # | Placeholder sekarang | File yang diedit | Cara mengganti |
 | :-- | :-- | :-- | :-- |
@@ -227,13 +280,48 @@ Semua aset visual/audio saat ini **placeholder** (kotak/label berwarna + shape b
 | 6 | Bar hijau minigame: ColorRect polos | `Scripts/UI/MinigameUI.gd` → `_ready()` (`_bar`) | Ganti `color`, atau pakai `StyleBoxFlat`/texture strip |
 | 7 | Warna rarity (kuning=Legendary, dst) | `Scripts/Autoload/DataManager.gd` → `const RARITY_COLOR` | Ubah `Color(...)` per rarity, atau ganti pemakaian warna dengan ikon rarity di file #4 |
 | 8 | Font bawaan Godot | `project.godot` → `gui/theme/custom_font` | Drop `.ttf` di `Assets/Fonts/`, set sebagai default font di Project Settings → GUI → Theme |
-| 9 | **Audio: belum ada file sama sekali** (silent) | taruh file di `Assets/Audio/` dengan nama persis: `splash.wav`, `reel.wav`, `ui.wav`, `coin.wav`, `bgm.ogg` (opsional VO toko: `vo_shop_hello.wav`, `vo_shop_buy.wav`, `vo_shop_sell.wav`) | Otomatis ke-load oleh `Scripts/Autoload/SFX.gd` — tidak perlu ubah kode; file VO belum ada = silent |
+| 9 | ~~Audio belum ada~~ **SUDAH ADA (Revisi 10–13)** — 10 SFX (termasuk langkah kaki) + VO toko + BGM world/minigame di `Assets/Audios/` | `Scripts/Autoload/SFX.gd` → `const TRACKS` (path, `gain_db`, `start`, `loop`) | Ganti file dengan nama sama (daftar di bawah) atau ubah `TRACKS` kalau nama beda. File belum ada = silent tanpa error |
 | 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Uji cepat saja. **Main scene = `Scene/Map/map_main.tscn`** (sudah diset di `project.godot`) |
 
+### Audio (`Assets/Audios/`, Revisi 10–13)
+Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SFX.gd`). `gain_db` mengkompensasi level file supaya terdengar rata; `start` melewati senyap di awal file; `play(key)` memutar `volume_db = gain_db + offset`.
+
+| Key | File | Diputar saat | gain | start |
+| :--- | :--- | :--- | ---: | ---: |
+| `cast` | `sfx_fishing_rod_cast.wav` | lempar pancing (`FishingMachine.start_fishing`) | +2,7 dB | 0,27 s |
+| `splash` | `sfx_splash.wav` | bobber mendarat (±0,6 dtk setelah cast; dibatalkan kalau mancing batal) | +1,4 dB | 0,16 s |
+| `bite` | `sfx_bite.wav` | ikan menggigit / tanda `!` (`CAST_IDLE → NIBBLE_WARNING`) | +5,7 dB | 0,04 s |
+| `reel` | `sfx_reel.wav` | hook berhasil, minigame mulai | +3,3 dB | 0,28 s |
+| `catch` | `sfx_catch.wav` | menang minigame — ikan biasa | -3,0 dB | 0 |
+| `catch_junk` | `sfx_catch_junk.wav` | menang minigame — rarity `Trash` (`trash_can`/Can) | +1,6 dB | 0 |
+| `escape` | `sfx_escape.wav` | kalah minigame (bar 0 / waktu habis) atau telat tekan `[F]` saat gigitan (ikan lepas) | -2,5 dB | 0 |
+| `ui` | `sfx_ui.wav` | buka/tutup tas & toko, pilih, pasang umpan | +11,7 dB | 0 |
+| `coin` | `sfx_coin.wav` | beli, jual, buka area | +13,2 dB | 0 |
+| `step` | `sfx_walk.wav` | langkah kaki (`FootstepMonitor`, ngikut frame tapakan sprite) | -4,0 dB | 0,06 s |
+| `vo_shop_hello` | `shop_welcome.wav` | dialog toko kembali ke default (anti-spam) | +1,9 dB | 0,05 s |
+| `vo_shop_buy` | `shop_buy.wav` | dialog saat beli berhasil | +7,2 dB | 0,16 s |
+| `vo_shop_sell` | `shop_sell.wav` | dialog saat jual berhasil | +6,6 dB | 0,11 s |
+| `vo_shop_bye` | `shop_comeback.wav` | toko ditutup (`ShopUI.close`, VO toko yang masih jalan dipotong dulu) | +0,3 dB | 0,02 s |
+| `bgm_minigame` | `bgm_fishing_memento.ogg` | BGM overlay selama minigame (`MinigameUI.open` → `_end`/`force_close`) | -2,0 dB | loop |
+| `bgm_world` | `bgm_world.ogg` | BGM utama world **dan toko** — OGG 125,44 dtk, loop penuh, jalan terus (tidak restart saat buka/tutup toko) | -2,0 dB | loop |
+| `bgm_shop` | `bgm_shop.ogg` | opsional: overlay BGM khusus toko kalau file ditambahkan (sekarang no-op = toko tetap lagu world) | 0 dB | loop |
+
+- **Volume BGM:** `_world` main di `BGM_BASE_DB + gain_db` = **-10 dB** (base -8, `bgm_world` -2 karena peak file ±0 dBFS); overlay minigame fade-in ke -8 + (-2) = **-10 dB** juga, jadi world ↔ minigame seimbang. World diredam ke -20 dB saat overlay main (posisi lagu lanjut, tidak di-stop), lalu balik -10 dB saat overlay selesai.
+- **Footstep / langkah kaki (Revisi 12–13):** `Scripts/Audio/FootstepMonitor.gd` (child dari autoload `SFX`) mencari pemain lewat group `player` lalu `AnimatedSprite2D`, polling tiap frame. Bunyi hanya saat animasi `walk_*` memutar frame tapakan: `walk_left`/`walk_right` frame **0 & 2**, `walk_front`/`walk_back` frame **0** (2 frame @5fps) → tempo 0,4 dtk di semua arah. Langkah pertama langsung bunyi saat mulai jalan; ganti arah tidak dobel (min gap 150 ms); idle, UI terbuka, dan animasi `fishing_*` otomatis diam. Variasi dari 1 file `sfx_walk.wav` (stereo 44,1 kHz, 0,548 dtk, 95 KB, peak -0,49 dBFS, dua transien tapakan 0,095 & 0,21 dtk = heel–toe dalam satu langkah; `start` 0,06 dtk, `gain_db` **-4,0 dB** → peak output ±-4,5 dBFS) + pitch acak **1,08–1,18** + volume -1,5..+0,5 dB lewat parameter `pitch` di `SFX.play(key, vol_db, from_position, pitch)`. **Tuning Revisi 13:** gain -13,5 → -4,0 dB (sebelumnya RMS aktif ±-33,6 dBFS, tenggelam di bawah BGM world RMS -25,3 dBFS @ -10 dB) dan pitch 0,94–1,06 → 1,08–1,18 supaya langkah lebih jelas di atas BGM. **`Player.gd`/`Player.tscn` tidak disentuh** — sinkronisasi murni dari layer audio.
+- **Loop BGM world (Revisi 12):** user mengganti `bgm_world.wav` dengan **`bgm_world.ogg`** (Vorbis stereo 44,1 kHz, 125,44 dtk / 2,09 menit, 1,99 MB; peak ±0 dBFS, RMS -15,3 dBFS, senyap awal 39 ms, ekor ±0 dtk) → cukup `loop: true`; `_apply_loop` men-set `loop = true` (tanpa `loop_begin`, jadi loop penuh dari awal file, bukan lagi potong 0,05–10,57 dtk seperti versi WAV 10,71 dtk). Dengan durasi 2 menit, lagu tidak lagi terasa berulang tiap 10 dtk. BGM world **loop terus** selama game jalan (mulai di `SFX._ready()`), termasuk saat toko dibuka; yang berubah hanya saat minigame (duck) lalu pulih. Catatan: loop OGG memutar ulang dari awal file tanpa crossfade — kalau awal & ujung track tidak nyambung secara musikal, sambungan bisa terdengar tiap ±2 menit (secara data tidak ada senyap awal/ekor yang mengganggu).
+- **BGM toko = BGM world (Revisi 11):** `ShopUI.open()` tetap memanggil `bgm_overlay("bgm_shop")`, tapi karena `bgm_shop.ogg` belum ada, panggilan itu no-op — lagu world lanjut mulus tanpa restart/duck. Kalau nanti mau lagu toko terpisah: taruh `bgm_shop.ogg` → otomatis jadi overlay (world duck -20 dB + fade-in lagu toko), tanpa ubah kode.
+- **VO toko diganti (Revisi 11):** `shop_welcome.wav` & `shop_comeback.wav` versi bebas copyright dari user (2026-12-21) — diukur ulang: hello 0,89 dtk peak -5,87 dBFS (senyap 0,05 dtk) → gain +1,9 dB / start 0,05; bye 1,11 dtk peak -4,25 dBFS (senyap 0,02 dtk) → gain +0,3 dB / start 0,02. Semua VO kini sejajar peak ±-4 dBFS (buy +7,2, sell +6,6).
+- **BGM overlay mekanisme:** `SFX.bgm_overlay(key)` → world di-duck ke -20 dB (tidak di-stop, posisi lagu lanjut) + overlay fade-in -60 → -10 dB (0,4 dtk); `SFX.clear_bgm_overlay()` → overlay fade-out 0,35 dtk lalu stop, world balik -10 dB. Dipanggil dari `MinigameUI` dan `ShopUI` (tidak menyentuh HUD/map).
+- **Bite vs splash:** `splash` dulu dipakai untuk lempar & gigitan; sekarang `cast` (lempar) + `splash` (mendarat) + `bite` (gigitan) terpisah.
+- **Catatan BGM minigame:** track 160,23 dtk, ekor 2 dtk terakhir fade-out → tidak loop mulus secara musikal, tapi `TIME_LIMIT` minigame 20 dtk sehingga ekor tidak pernah tercapai. Format final `bgm_fishing_memento.ogg` (2,94 MB, ±147 kbps, OGG di-stream jadi tidak di-load penuh ke RAM); versi WAV 27 MB sudah dihapus. Untuk BGM lain pakai OGG juga. **Catatan BGM world:** sudah OGG (`bgm_world.ogg`, 125,44 dtk, 1,99 MB) — untuk mengganti lagu, timpa file dengan nama sama lalu `--import` (gain/loop di `TRACKS` tetap); kalau nama/format beda, ubah `file` di `TRACKS`.
+- **Tambah SFX baru:** tambah entry di `TRACKS`, taruh file di `Assets/Audios/`, jalankan `godot --headless --path . --import`, lalu `SFX.play("key")`. Untuk SFX baru, ukur peak file dan set `gain_db` supaya targetnya ±-3 dB (gameplay) / -9 dB (UI).
+- **Tes audio headless:** driver audio `Dummy` (default `--headless`) tidak memproses playback sehingga saat quit muncul warning `AudioStreamPlaybackWAV` leak (tidak berbahaya). Sejak BGM world selalu diputar (Revisi 11), quit paksa (`--quit-after`/tutup jendela saat lagu jalan) bisa memunculkan `ObjectDB instances leaked` / `resources still in use` karena thread audio belum sempat melepas stream — hanya pesan saat keluar, tidak memengaruhi gameplay. `smoke.gd` sudah bersih: `SFX.stop_all()` lalu tunggu 1 frame + 0,1 dtk sebelum quit (pakai `--headless --audio-driver WASAPI`).
+
 ### Struktur yang sudah jadi (tidak perlu diubah)
-- **Autoload:** `SignalBus`, `DataManager`, `GameManager`, `SFX`, `GameUI` — terdaftar di `project.godot`.
-- **Input:** 11 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`) sudah dikonfigurasi di `project.godot` sesuai §2. `equip_toggle` (`E`) dipakai untuk pasang/lepas umpan saat tas terbuka (Revisi 8); action toko `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`).
+- **Autoload (8):** `SignalBus`, `DataManager`, `GameManager`, `SettingsManager`, `SaveManager`, `SFX`, `GameUI`, `MenuUI` — terdaftar di `project.godot`. Urutan penting: `SettingsManager` **sebelum** `SFX` (bus `Music`/`SFX` harus sudah dibuat waktu player audio lahir), `SaveManager` setelah `GameManager` tapi sebelum `SFX`/`GameUI` (load terjadi sebelum HUD dibuat), dan `MenuUI` paling akhir (input `Esc` sampai ke dia hanya kalau `Player`/`GameUI` tidak memakainya).
+- **Input:** 13 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`, `save_manual`, `load_manual`) sudah dikonfigurasi di `project.godot` sesuai §2. `equip_toggle` (`E`) dipakai untuk pasang/lepas umpan saat tas terbuka (Revisi 8); action toko `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`); `save_manual` (`F5`) / `load_manual` (`F9`) ditangani autoload `SaveManager` (Revisi 14).
 - **Zona interaksi:** taruh `Area2D` + `CollisionShape2D` (Rectangle) di map, lalu attach script `FishingZone.gd` / `ShopZone.gd` / `UnlockBooth.gd`. Set `map_id` (`map_1`/`map_2`/`map_3`) di Inspector. Player otomatis deteksi lewat `collision_layer = 2`.
+- **Main scene:** `Scenes/UI/HomeScreen.tscn` (Revisi 16) — judul + tombol Lanjut/Mulai Baru/Pengaturan/Bantuan/Keluar di atas background map auto-pan; tombol masuk game pindah ke `Scene/Map/map_main.tscn`.
 - **Uji logika:** `godot --headless --path . res://tools/smoke.tscn` → harus cetak `SMOKE PASS`.
 - **Validasi map:** `godot --headless --path . res://tools/validate_map.tscn` → harus cetak `MAP VALID`.
 
@@ -285,6 +373,22 @@ Pilih node TileMapLayer → panel **TileSet** di bawah → tab **Paint → Physi
 ## 11. Log Perubahan (Changelog)
 
 Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor revisi naik tiap batch perubahan logika/konten (Revisi 1 = commit awal).
+
+### Ringkasan cepat revisi terbaru
+| Revisi | Inti perubahan |
+| :--- | :--- |
+| **5** | Tas gaya Stardew 640×404 (15 slot, stack ikan 10 / umpan 99), tombol `Buang 1`, HUD koin berikon, minigame hold-win 5 dtk + bar waktu 20 dtk. |
+| **6** | Pancingan otomatis (`active_rod()`), umpan aktif tunggal opsional (`active_bait`), `E`/equip lama dihapus, ikan minigame liar lagi tapi turun diperlambat (`FISH_DOWN_FACTOR 0.5`), koin profil diperbesar. |
+| **7** | Toko ditulis ulang: 2 tab `Beli`/`Jual` + list scroll + panel detail + stepper `[-] N [+]`/`Maks`, dialog keeper reaktif (default `"welcomeeee!!"`, balik default 3,5 dtk) + hook VO, `Esc`/`F` menutup toko, `GameManager.bag_room_for()`. |
+| **8** | Shortcut pakai `[...]`: `[E]` pasang/lepas umpan di tas, `[Q]` Beli / `[R]` Jual, `[↑↓]` pilih item, `[Enter]` aksi di toko; label `Kekayaan` + `GameManager.wealth()` dihapus; ikon koin & baris umpan rata kiri (x=14), angka koin font 20. |
+| **9** | (dari branch map/mancing) Alur gigitan 3 tahap kembali (`CAST_IDLE → NIBBLE_WARNING → STRIKE_MINIGAME`) + minigame bar stamina 100% dengan timer 20 dtk. |
+| **10** | Audio aktif: `SFX.gd` jadi tabel `TRACKS` (path, `gain_db`, `start`, `loop`) + BGM overlay duck/fade; 9 SFX (cast/splash/bite/reel/catch/catch_junk/escape/ui/coin), VO toko, BGM minigame; Can pakai `catch_junk`; `UI`/`coin`/VO dikompensasi levelnya di kode. |
+| **11** | BGM world aktif (`bgm_world.wav`, loop 0,05–10,57 dtk lewat `loop_begin`/`loop_end`, volume -10 dB efektif) dipakai juga di toko (tanpa overlay); VO `shop_welcome`/`shop_comeback` diganti versi bebas copyright + gain diukur ulang (+1,9/+0,3 dB). |
+| **12** | Footstep SFX lewat `FootstepMonitor` (child autoload `SFX`): ngikut frame tapakan `AnimatedSprite2D` pemain (`walk_left/right` frame 0 & 2, `walk_front/back` frame 0) → 0,4 dtk per langkah; 1 file `sfx_walk.wav` + pitch/volume acak; `SFX.play()` dapat parameter pitch. BGM world diganti user ke `bgm_world.ogg` (125 dtk, loop penuh). `Player.gd`/`Player.tscn`/logic mancing tidak disentuh. |
+| **13** | Tuning audibilitas footstep: `step.gain_db` -13,5 → **-4,0 dB** (peak output ±-4,5 dBFS) dan pitch acak 0,94–1,06 → **1,08–1,18** supaya langkah terdengar di atas BGM world (-10 dB). Save/load tetap ditunda. |
+| **14** | Sistem save lewat autoload baru `SaveManager` (`user://save.json`): simpan `coins`/`bag`/`active_bait`/`unlocked_maps`, autosave per frame + `[F5]`/`[F9]` + simpan saat keluar, load tervalidasi + backup `.bak` kalau rusak; `GameManager.gd`/`GameUI.gd`/logic/map/HUD tidak disentuh. |
+| **15** | Menu jeda `[Esc]` + panel Pengaturan & Bantuan: autoload baru `MenuUI` (pause tree, BGM tetap jalan, isi Lanjut/Pengaturan/Bantuan/Simpan/Kembali ke Home/Keluar) dan `SettingsManager` (bus `Music`/`SFX` dibuat runtime + `user://settings.cfg` volume Musik/SFX & fullscreen; Master tidak diekspos biar tidak dobel); `SFX.gd` cuma ditambah routing bus. Map/Player/HUD/`GameManager`/logic mancing tidak disentuh. |
+| **16** | Home screen sebagai main scene (`Scenes/UI/HomeScreen.tscn`): judul + Lanjut/Mulai Baru (konfirmasi)/Pengaturan/Bantuan/Keluar, background `map_main.tscn` di-instance tanpa `Player` + `HomeCamera` auto-pan; HUD disembunyikan lewat `GameUI.hud.visible`; `SaveManager.has_progress` untuk status tombol Lanjut. Map/Player/HUD/logic tidak diedit. |
 
 ### Revisi 1 — 2026-12-10 (terakhir 20:49)
 - Commit awal proyek Mancing Mania (`a9da21f`).
@@ -421,3 +525,95 @@ Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor re
   - Hint bawah menampilkan `Bar % | Waktu`.
 - **Tes (`tools/smoke.gd`)**: transisi `CAST → NIBBLE → F → STRIKE` (otomatis & interaktif), umpan tidak terpotong saat Nibble, menang = kembali ke 100% + tahan 1 detik, kalah = bar habis / timer habis.
 - **Dokumentasi**: `game_guide.md` §4.B (judul 3-Stage Bite + Timed Minigame, aturan menang/kalah baru), changelog Revisi 9; `README.md` (deskripsi minigame bar stamina).
+
+### Revisi 10 — 2026-12-20 (22:28) — Audio aktif: 9 SFX + VO toko + BGM minigame, kompensasi level & offset senyap, BGM overlay duck/fade
+- **`Scripts/Autoload/SFX.gd` (ditulis ulang)**:
+  - `const TRACKS` = tabel key → `{file, gain_db, start, loop}` dengan path asli di `Assets/Audios/` (folder dari user, nama `sfx_*` tidak diubah). `bgm_world`/`bgm_shop` belum ada filenya (silent/no-op).
+  - `play(key, vol_db := 0.0, from_position := -1.0)` → `volume_db = gain_db + vol_db`, mulai di `start` (lewati senyap awal). `has_sound(key)`, `stream_for(key)`, `last_played` (untuk tes).
+  - `gain_db` diukur dari peak tiap file: `ui` +11,7 dB (-20,7 → ±-9), `coin` +13,2 dB (-19,2 → ±-6), `catch` -3 dB (0 → -3), `escape` -2,5 dB, `cast` +2,7, `splash` +1,4, `bite` +5,7, `reel` +3,3, `catch_junk` +1,6, BGM minigame -2 dB (clipping 2.733 sample), VO toko -3,9/+7,2/+6,6 dB.
+  - `start` offset: `cast` 0,27 s, `reel` 0,28 s, `splash` 0,16 s, `bite` 0,04 s, VO 0,11–0,17 s (senyap awal 110–280 ms).
+  - **BGM world + overlay:** `_world` (loop, -8 dB) dan `_overlay`; `bgm_overlay(key)` → world di-duck ke -20 dB (tidak di-stop supaya posisi lagu lanjut) + overlay fade-in -60 → -8 dB (0,4 dtk, tween lama di-kill); `clear_bgm_overlay()` → overlay fade-out 0,35 dtk lalu stop, world balik -8 dB. Loop penuh: `AudioStreamWAV.loop_mode = LOOP_FORWARD`, `loop_begin = 0`, `loop_end = panjang stream`; OGG/MP3 pakai `stream.loop = true`.
+  - **BGM minigame pakai OGG:** `bgm_fishing_memento.wav` (27 MB) dikonversi user → `bgm_fishing_memento.ogg` (2,94 MB, 160,23 dtk); WAV + `.import` + cache `.godot/imported` dihapus, `TRACKS` menunjuk `.ogg`. Helper baru `SFX.is_looping(key)` mengecek loop lintas format (WAV `loop_mode`, Ogg/MP3 properti `loop`).
+  - `stop_all()` dipanggil di `_exit_tree` (hindari playback nyangkut saat keluar).
+- **Hook (hanya file kita)**:
+  - `Scripts/Fishing/FishingMachine.gd`: `start_fishing` → `cast` + `splash` dijadwalkan ±0,6 dtk (guard `state == CAST_IDLE` + `_splash_serial` supaya splash lama tidak muncul setelah batal/cast ulang; tidak dijadwalkan kalau node di luar tree); `CAST_IDLE → NIBBLE_WARNING` → `bite` (sebelumnya `splash`); telat tekan `[F]` di `NIBBLE_WARNING` (ikan lepas) → `escape`.
+  - `Scripts/UI/MinigameUI.gd`: `open()` → `bgm_overlay("bgm_minigame")`; `_end(true)` → `catch_junk` kalau rarity `Trash` (`trash_can`/Can) selain itu `catch`; `_end(false)` → `escape`; `_end` & `force_close` → `clear_bgm_overlay()`.
+  - `Scripts/UI/ShopUI.gd`: `open()` → `bgm_overlay("bgm_shop")` (no-op karena file belum ada), `close()` → `clear_bgm_overlay()`; volume VO dipindah ke tabel gain (`-4.0` dihapus), tick pilih baris `ui` -6 dB.
+  - **SFX toko tambahan:** pindah tab `[Q]`/`[R]` (juga klik tab) → `ui` (hanya kalau tab benar-benar berubah). Tutup toko → VO `vo_shop_bye` dari `shop_comeback.wav` (2,28 dtk, peak -9,2 dBFS → gain +5,2 dB, start 0,17 s) setelah `SFX.stop()` memotong `vo_shop_hello/buy/sell` yang masih jalan; `close()` jadi satu-satunya sumber suara tutup (tick `ui` -6 dB), duplikat `SFX.play("ui")` di `GameUI` cabang Esc dihapus, dan `close()` saat toko tidak visible tidak memutar apa pun. `SFX.stop(key)` = helper baru.
+  - **Tidak menyentuh** `HUD.gd`, `Scene/Map/*`, `Scenes/*`, `Scripts/World/*`, `Player.gd`.
+- **Tes (`tools/smoke.gd`)**: semua key ada di `TRACKS` + `has_sound` (file asli terdeteksi), `play` key tak dikenal tidak mengubah `last_played`, `bgm_overlay` tanpa file = no-op, overlay minigame aktif + `is_looping()` true + durasi > 1 dtk, `clear_bgm_overlay` mengosongkan; `start_fishing` → `cast`, gigitan → `bite`, hook → `reel`, telat tekan `F` saat gigitan → `escape` (state `IDLE`, umpan utuh, minigame tidak terbuka); toko: pindah tab `[Q]`/`[R]` → `ui`, tekan tab yang sama tidak bersuara, tutup toko (Esc & F) → `vo_shop_bye` + overlay bersih, `close()` saat sudah tertutup tidak bersuara; `_end` Can → `catch_junk`, ikan → `catch`, kalah → `escape`, overlay bersih setelah selesai. `SFX.stop_all()` sebelum quit, lalu tunggu 1 frame + 0,1 dtk supaya audio thread melepas playback (output WASAPI bersih tanpa warning leak).
+- **Dokumentasi**: `game_guide.md` §4.B (SFX cast/splash/bite), §7 (VO hook + path asli), §9 (baris audio + bagian **Audio (Revisi 10)**: tabel file/gain/start, catatan duck/fade, catatan BGM 28 MB, catatan driver Dummy saat tes), changelog Revisi 10; `README.md` (audio aktif + kontrol terkait tetap).
+- **Catatan map**: `validate_map.tscn` pada state repo saat ini mencetak `MAP INVALID (6 error)` karena map sedang dirombak di branch lain (`FishingZone_Map1` margin 1 px, `FishingZone_Map2/3` belum punya daratan) — bukan dari perubahan audio/UI ini; map tidak disentuh.
+
+### Revisi 11 — 2026-12-21 (00:06) — BGM world aktif + loop range, BGM toko = BGM world, VO toko versi baru
+- **`Scripts/Autoload/SFX.gd`**:
+  - `bgm_world` → `Assets/Audios/bgm_world.wav` (stereo 44,1 kHz, 10,71 dtk, 1,80 MB, peak 0,0 dBFS / 4 sample clipping → `gain_db` -2,0 supaya tidak clipping). `TRACKS` dapat field opsional `loop_begin` / `loop_end` (detik): `bgm_world` loop 0,05 → 10,57 dtk untuk memotong senyap awal (52 ms) dan ekor (138 ms). `_apply_loop(stream, key)` sekarang baca field itu (clamp ke panjang file, fallback 0..panjang). Catatan: track ini punya fade-out, jadi loop belum seamless secara musikal (butuh track yang memang didesain loop).
+  - Volume efektif BGM = `BGM_BASE_DB + gain_db` lewat helper `_bgm_base(key)`: world = **-10 dB** (sebelumnya `gain_db` hanya dipakai overlay & `play`, tidak untuk `_world`), overlay minigame juga -10 dB, duck world -20 dB, restore -10 dB. Helper baru `is_world_playing()` (untuk tes).
+  - **BGM toko = BGM world:** tidak ada file `bgm_shop.ogg` → `ShopUI.open()` yang memanggil `bgm_overlay("bgm_shop")` tetap no-op; lagu world lanjut terus (loop di `_ready()`), tidak restart/duck saat toko dibuka. Kalau nanti `bgm_shop.ogg` ditambahkan, perilaku overlay otomatis aktif tanpa ubah kode.
+  - **VO toko versi bebas copyright** (file diganti user 2026-12-21): `shop_welcome.wav` 0,89 dtk peak -5,87 dBFS senyap 0,05 dtk → `gain_db` +1,9, `start` 0,05; `shop_comeback.wav` 1,11 dtk peak -4,25 dBFS senyap 0,024 dtk → `gain_db` +0,3, `start` 0,02. Nama key & file tidak berubah.
+- **Tes (`tools/smoke.gd`)**: `bgm_world` wajib `has_sound` + `is_looping`, durasi > 5 dtk, loop range terpotong (`loop_begin > 0`, `loop_end > loop_begin`), `is_world_playing()` true saat start, volume world -10 dB. `bgm_shop` tetap tidak wajib ada (no-op). Catatan: BGM world yang selalu jalan membuat quit paksa bisa mencetak `ObjectDB/resources leaked` (race thread audio, hanya saat keluar); tes tetap `SMOKE PASS` bersih karena cleanup `stop_all()` + await.
+- **Dokumentasi**: `game_guide.md` §9 (tabel audio + catatan volume/loop/BGM toko/VO baru), ringkasan cepat + changelog Revisi 11; `README.md` (status + tabel audio). **Tidak menyentuh** map, HUD, World, Scenes, `Player.gd`.
+- **Belum dikerjakan (disepakati nanti):** save/load — rencana final: autosave tiap mutasi + save saat keluar + manual `[F5]`/`[F9]`, posisi pemain tidak disimpan; file terdampak hanya `GameManager.gd`, `GameUI.gd`, `project.godot`, `tools/smoke.gd`, dokumentasi (map/HUD/World/Scenes tidak disentuh).
+
+### Revisi 12 — 2026-12-21 (01:08) — Footstep SFX ngikut sprite (`FootstepMonitor`) + BGM world diganti OGG 125 dtk
+- **`Scripts/Audio/FootstepMonitor.gd` (baru):** child autoload `SFX` (dibuat di `SFX._ready()`, tanpa ubah `project.godot`). Mencari pemain lewat group `player` + `AnimatedSprite2D`, polling tiap frame; bunyi hanya saat `walk_*` memutar frame tapakan: `walk_left`/`walk_right` frame **0 & 2**, `walk_front`/`walk_back` frame **0** → 0,4 dtk per langkah di semua arah; langkah pertama langsung bunyi saat mulai jalan; min gap 150 ms mencegah dobel saat ganti arah; idle, UI terbuka, dan animasi `fishing_*` otomatis diam tanpa membaca state `FishingMachine`.
+- **`Scripts/Autoload/SFX.gd`:**
+  - `step` → `sfx_walk.wav` (stereo 44,1 kHz, 0,548 dtk, 95 KB, peak -0,49 dBFS, 2 transien 0,095 & 0,21 dtk = heel–toe dalam satu langkah) → `gain_db` -13,5 (peak output ±-14 dBFS), `start` 0,06.
+  - `play(key, vol_db, from_position, pitch := 1.0)` — parameter pitch opsional → `pitch_scale`; panggilan lama tetap kompatibel.
+  - `bgm_world` → `bgm_world.ogg` (Vorbis stereo 44,1 kHz, 125,44 dtk / 2,09 menit, 1,99 MB; peak ±0 dBFS, RMS -15,3 dBFS, senyap awal 39 ms, ekor ±0) → `gain_db` -2,0 (efektif -10 dB, sama dengan Revisi 11) + `loop: true`; `loop_begin`/`loop_end` versi WAV dihapus karena OGG loop penuh.
+- **`tools/smoke.gd`:** `step` dicek di `TRACKS` + `has_sound`; tes parameter pitch (1,25 lalu default balik 1,0); `_test_footsteps()` dengan sprite palsu — frame non-tapakan diam, frame tapakan memicu `step`, `walk_front` hanya frame 0, animasi `fishing_*` diam, min gap 150 ms menahan dobel; tes Player asli memastikan `_find_sprite()` menemukan `AnimatedSprite2D` lewat group. `bgm_world` OGG dicek `loop == true` (bukan loop range WAV lagi).
+- **Aset user:** `sfx_walk.wav` (95 KB) dan `bgm_world.ogg` (1,99 MB, menggantikan `bgm_world.wav` 1,80 MB yang dihapus) + `.import` di `Assets/Audios/`.
+- **Tidak menyentuh** `Player.gd`, `Player.tscn`, logic mancing (`FishingMachine.gd`, `MinigameUI.gd`), map, HUD, `Scripts/World`, `Scenes`, dan `project.godot`.
+- **Dokumentasi:** `game_guide.md` §9 (tabel audio + catatan footstep/volume/loop) dan ringkasan cepat; `README.md` (status, tabel audio, struktur `Scripts/Audio/`).
+- **Tes:** `--import` tanpa error, `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 01:06).
+- **Catatan commit:** `tools/_measure_ogg.gd`/`.tscn` (script ukur sementara) terlanjur ikut commit `a00a5fd`; sudah dihapus dari working tree, tinggal di-commit penghapusannya.
+
+### Revisi 13 — 2026-12-21 (01:17) — Tuning audibilitas footstep (volume + pitch)
+- **Masalah:** `step` di `gain_db` -13,5 menghasilkan peak output ±-14 dBFS dan RMS aktif (0,06–0,30 dtk) ±-33,6 dBFS — sekitar 8 dB di bawah RMS BGM world (-25,3 dBFS pada volume -10 dB), jadi langkah tenggelam.
+- **`Scripts/Autoload/SFX.gd`:** `step.gain_db` **-13,5 → -4,0 dB** (peak output ±-4,5 dBFS, sejajar VO ±-4 dBFS; +9,5 dB dari sebelumnya). `start` tetap 0,06 dtk.
+- **`Scripts/Audio/FootstepMonitor.gd`:** `PITCH_MIN`/`PITCH_MAX` **0,94–1,06 → 1,08–1,18** (±+1,3..+2,9 semitone; durasi klip 0,488 dtk jadi ±0,41–0,45 dtk, masih di dalam tempo 0,4 dtk; ekor yang terpotong sudah di bawah -45 dBFS). Jitter volume tetap -1,5..+0,5 dB, min gap 150 ms, guard idle/UI/`fishing_*` tetap.
+- **`tools/smoke.gd`:** tambah assertion pitch langkah harus di dalam `PITCH_MIN..PITCH_MAX` setelah frame tapakan memicu `step`.
+- **Tidak menyentuh** `Player.gd`, `Player.tscn`, logic mancing, map, HUD, `Scripts/World`, `Scenes`, `project.godot`.
+- **Save/load:** tetap ditunda sesuai permintaan (belum ada perubahan).
+- **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 01:17).
+- **Dokumentasi:** `game_guide.md` §9 (tabel `step` + catatan tuning) dan ringkasan cepat Revisi 13.
+
+### Revisi 14 — 2026-12-21 (01:52) — Sistem save/load (autoload `SaveManager`)
+- **File baru:** `Scripts/Autoload/SaveManager.gd` (+ `.uid`). Semua logika save ada di sini; tidak ada satu baris pun di `GameManager.gd`, `GameUI.gd`, `Player.gd`, `FishingMachine.gd`, `ShopUI.gd`, `BagUI.gd`, `MinigameUI.gd`, `HUD.gd`, map, `Scenes/`, `Scripts/World/`, maupun `SFX.gd` yang berubah.
+- **`project.godot`:** autoload `SaveManager="*res://Scripts/Autoload/SaveManager.gd"` di antara `GameManager` dan `SFX` (load terjadi sebelum `GameUI`/HUD dibuat) + 2 input action baru: `save_manual` (`F5`), `load_manual` (`F9`).
+- **Yang disimpan:** `version` (1), `coins`, `bag` (`[{item_id, quantity}]`), `active_bait`, `unlocked_maps`. **Tidak** disimpan: posisi pemain, `current_map_id`, state mancing/minigame, dialog toko.
+- **Autosave:** dengar `coins_updated`/`bag_updated`/`equipped_slots_updated`/`map_unlocked` -> flag dirty -> tulis **sekali per frame** di `_process` (beli 5 Bobber = koin+tas+VO = 1 kali tulis). Flag `_loading` mencegah load/reset memicu autosave balik.
+- **Startup:** `GameManager._ready()` tetap memberi start kit, lalu `SaveManager._ready()` memuat save dan menimpa state. Tanpa file = start kit + tulis save awal. File rusak / versi tak dikenal = backup ke `save.json.bak`, mulai dari start kit (tanpa crash).
+- **Manual:** `[F5]` simpan + toast "Game tersimpan"; `[F9]` muat + toast "Game dimuat", ditolak dengan toast "Tutup tas/toko & selesaikan mancing dulu" saat `GameManager.fishing_active` atau `GameManager.ui_open` (bobber/state `FishingMachine` tidak nyangkut). Setelah load, `coins_updated`/`bag_updated`/`equipped_slots_updated` dipancarkan ulang supaya HUD & tas segar.
+- **Keluar:** `NOTIFICATION_WM_CLOSE_REQUEST` menyimpan; `_exit_tree` menyimpan kalau masih ada perubahan yang belum ditulis.
+- **Aman dari korup:** tulis ke `save.json.tmp` lalu rename. **Validasi load:** versi harus 1, koin angka ≥ 0, `bag` array dict dengan `item_id` yang dikenal `DataManager` + `quantity` > 0 dimasukkan lewat `GameManager.add_item()` (stack & 15 slot dirapikan otomatis), `active_bait` harus umpan valid yang stoknya > 0 (kalau tidak jadi `""`), `unlocked_maps` hanya key `DataManager.MAPS` dan `map_1` dipaksa true. Field asing diabaikan.
+- **API siap menu Home nanti:** `save_game(manual)`, `load_game(manual)`, `has_save()`, `delete_save()`, `reset_to_new_game()`.
+- **Isolasi tes:** run **headless** (atau `-- --smoke-save`) otomatis memakai `user://save_smoke_test.json` + autosave mati, jadi smoke test tidak pernah membaca/menulis save pemain asli (`save.json` di userdata tidak tersentuh).
+- **`tools/smoke.gd`:** isolasi save + `reset_to_new_game()` di awal; cek keybind `save_manual`=`F5` / `load_manual`=`F9`; tes round-trip (koin/tas/umpan aktif/unlock peta), cek field runtime tidak ikut tersimpan, `[F5]` + toast, `[F9]` ditolak saat mancing/UI lalu berhasil saat senggang, autosave (koin & unlock peta), file rusak (JSON invalid / versi 99 / koin negatif / item asing / umpan tanpa stok / map asing) tidak crash + backup `.bak` + state utuh, `NOTIFICATION_WM_CLOSE_REQUEST` menyimpan state terakhir; file tes dibersihkan di akhir.
+- **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` -> `SMOKE PASS` (2026-12-21 01:52); `--import` bersih; folder userdata tidak berisi `save.json`/file tes setelah run (isolasi terbukti).
+- **Dokumentasi:** `game_guide.md` §2 (2 action baru), §7.C (bullet save) + §7.D (tabel sistem save), §9 "Struktur yang sudah jadi" (autoload & 13 input action), ringkasan cepat Revisi 14; `README.md` (kontrol, ekonomi, autoload, status).
+
+### Revisi 15 — 2026-12-21 (03:00) — Menu jeda `[Esc]` + Pengaturan & Bantuan
+- **File baru:** `Scripts/Autoload/SettingsManager.gd`, `Scripts/UI/MenuUI.gd` (+ masing-masing `.uid`).
+- **`project.godot`:** autoload `SettingsManager` di antara `GameManager` dan `SaveManager` (bus `Music`/`SFX` harus sudah ada sebelum `SFX` membuat player-nya), `MenuUI` paling akhir setelah `GameUI`. **Tidak ada input action baru** — `cancel_fishing` (`Esc`) dipakai ulang.
+- **`Scripts/Autoload/SFX.gd` (edit kecil, tidak ada perubahan tabel/volume):** konstanta `BUS_SFX`/`BUS_MUSIC`, one-shot/VO/langkah → bus `SFX`, BGM → bus `Music`, helper `bus_of(key)`; `process_mode = PROCESS_MODE_ALWAYS` di `_ready()` supaya BGM tidak mati saat tree di-pause.
+- **`MenuUI`:** CanvasLayer layer 10, `PROCESS_MODE_ALWAYS`. `[Esc]` saat senggang → `get_tree().paused = true` + panel `Lanjut` · `Pengaturan` · `Bantuan` · `Simpan [F5]` · `Kembali ke Home` · `Keluar Game`. Guard: `GameManager.fishing_active`, `GameManager.ui_open`, `GameUI.bag/shop/minigame.visible` → input **tidak** ditandai handled supaya handler lama tetap jalan (mancing batal, tas/toko tutup, minigame tidak bisa membuka menu). Di sub-panel, `[Esc]`/`Kembali` balik ke panel jeda.
+- **Pengaturan:** slider Musik/SFX (0–100) + toggle layar penuh, apply langsung lewat `SettingsManager` dan langsung tersimpan. **Master sengaja dihapus dari UI** karena kalau Master + Musik/SFX dua-duanya diturunkan volumenya jadi dobel. **Bantuan:** konstanta `HELP_LINES` (kontrol `[WASD]` `[F]` `[B]` `[E]` `[Q]`/`[R]` `[Enter]` `[F5]`/`[F9]` `[Esc]` + 4 langkah mancing/minigame).
+- **`SettingsManager`:** membuat bus `Music` + `SFX` saat runtime (idempotent, send ke `Master`, tidak perlu file bus layout), baca/tulis `user://settings.cfg` (`[audio] music/sfx` 0..1 + `[display] fullscreen`, default **Musik 85% / SFX 90%** + windowed, Master selalu 0 dB), volume 0 = mute bus, `linear_to_db` dengan batas bawah 0,001 biar tidak `-inf`, load memvalidasi tipe & clamp nilai aneh + mengabaikan field `master` lama, `reset_defaults()`, `delete_settings_file()`; fullscreen tidak diterapkan di headless.
+- **`Simpan`** → `SaveManager.save_game(true)` + status "Game tersimpan"; **`Keluar Game`** → `save_game(false)` lalu `get_tree().quit()` (`MenuUI.quit_allowed = false` dipakai tes supaya run otomatis tidak ikut keluar).
+- **`tools/smoke.gd`:** path cfg tes, 3 bus ada, routing `bus_of` (SFX/BGM/key tak dikenal), volume → dB bus + mute di 0 + clamp 0..1, `set_volume("Master")` diabaikan + `settings.cfg` tidak menyimpan master, `load_settings` dari cfg buatan (field master lama + tipe salah), fullscreen tidak mengubah window di headless, `reset_defaults`, `[Esc]` diblok saat mancing/`ui_open`/bag/minigame, buka-tutup + `paused`, **BGM world tetap jalan saat pause**, isi tombol + teks bantuan, sinkron slider & perubahan volume lewat slider, toggle fullscreen, `[Esc]` balik dari sub-panel, tombol Simpan menulis koin terbaru, `quit_game` menyimpan tanpa quit, layout panel tiap view muat di layar, cleanup cfg + save tes.
+- **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 03:00); `--import` bersih; boot normal tanpa error; userdata tidak dapat file tes tambahan.
+- **Dokumentasi:** `game_guide.md` §2 (`Esc` → menu saat senggang), §7.E (tabel menu/pengaturan/bantuan), §9 daftar autoload, ringkasan cepat Revisi 15; `README.md` (kontrol, menu & pengaturan, autoload, struktur, status, audio bus).
+
+### Revisi 16 — 2026-12-21 (03:14) — Home screen + background auto-pan
+- **File baru:** `Scenes/UI/HomeScreen.tscn`, `Scripts/UI/HomeScreen.gd`, `Scripts/UI/HomeCamera.gd` (+ `.uid`). Tidak ada file map, `Scripts/World/*`, `Player.gd/.tscn`, `HUD.gd`, `GameUI.gd`, `GameManager.gd`, maupun logic mancing/toko/tas yang berubah.
+- **`project.godot`:** `run/main_scene` → `res://Scenes/UI/HomeScreen.tscn` (boot sekarang lewat Home, bukan langsung map). Tidak ada autoload/input baru.
+- **Isi Home:** judul `MANCING MANIA` + subjudul, info save (`Progress tersimpan: N koin · N item` / `Belum ada progress`), tombol **Lanjut · Mulai Baru · Pengaturan · Bantuan · Keluar**. `Lanjut` nonaktif kalau belum ada progress; `Mulai Baru` pakai `ConfirmationDialog` lalu `delete_save()` + `reset_to_new_game()` + `save_game(false)`; `Keluar` menyimpan dulu.
+- **Background hidup:** `map_main.tscn` di-`instantiate()` apa adanya, lalu node `Player` **dibuang sebelum masuk tree** (tidak ada `_ready`/grup/input/fisika pemain di Home). `HomeCamera` (Camera2D) membaca `MapMain.get_world_rect()` via grup `map_bounds` lalu pan diagonal ping-pong: `ZOOM_LEVEL` 2.0, `TRAVEL_SECONDS` 32 dtk sekali jalan, `MARGIN` 56 px; `clamp_inside()` menahan tampilan di dalam map (kalau map lebih kecil dari layar, kamera ditaruh di tengah). `sample_position(t)` fungsi murni supaya bisa dites tanpa frame.
+- **HUD:** `GameUI.hud.visible = false` selama Home, dipulihkan di `_exit_tree()` → HUD/`GameUI` dipakai ulang saat masuk map tanpa edit `HUD.gd`.
+- **`MenuUI`:** tambah `home_mode` (di Home `[Esc]` tidak membuka menu jeda, tapi tetap menutup panel Pengaturan/Bantuan), `change_scene_allowed` untuk tes, tombol **`Kembali ke Home`** di menu jeda (`go_home()`: simpan → tutup menu + unpause → ganti scene).
+- **`SaveManager`:** tambah `has_progress` (true kalau save sudah ada saat boot / `mark_started()` / save-load setelah boot; `delete_save()` mengembalikannya ke false) supaya tombol `Lanjut` tahu kapan harus aktif dan save awal otomatis tidak dihitung progress. Tidak ada perubahan format save.
+- **Pembersihan volume:** slider **Master dihapus** dari Pengaturan (hanya Musik & SFX). `SettingsManager` selalu menahan Master di 0 dB dan tidak menulis `master` ke cfg (field lama diabaikan) — memperbaiki volume yang turun dobel.
+- **`tools/smoke.gd`:** tes `HomeCamera` (pan cukup jauh, semua `sample_position` di dalam bounds, ping-pong balik ke titik awal, `clamp_inside` menahan di map), tes Home tanpa background (HUD tersembunyi, 5 tombol, `Lanjut` nonaktif tanpa progress & aktif setelah save, `[Esc]` Home tidak membuka menu jeda, Pengaturan/Bantuan Home + `[Esc]` menutup tanpa pause, `Mulai Baru` tidak reset sebelum konfirmasi & reset setelahnya, `Lanjut` tidak reset state, `Keluar` menyimpan, HUD & `home_mode` pulih), tes Home dengan background (map terpasang, `Player` benar-benar tidak ada, kamera dapat bounds dan mulai di dalamnya), tes menu `Kembali ke Home` + `go_home` menyimpan/menutup tanpa ganti scene.
+- **Tes:** `godot --headless --audio-driver WASAPI --path . res://tools/smoke.tscn` → `SMOKE PASS` (2026-12-21 03:14); `--import` bersih; boot normal (main scene Home) tanpa error.
+- **Dokumentasi:** `game_guide.md` §2 (`[Esc]` di Home), §7.E (isi menu + Kembali ke Home, volume Musik/SFX), §7.F (tabel Home/background/kamera), §9 daftar autoload, ringkasan cepat + detail Revisi 15/16; `README.md` (kontrol, menu home, struktur, status, audio bus).

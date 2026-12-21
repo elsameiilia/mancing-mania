@@ -17,6 +17,7 @@ var _map_id := "map_1"
 var _pending := ""
 var _cast_target := Vector2.ZERO
 var _bobber_local := Vector2(0, 20)
+var _splash_serial := 0
 
 func _ready() -> void:
 	SignalBus.minigame_finished.connect(_on_minigame_finished)
@@ -41,9 +42,24 @@ func start_fishing(map_id: String, zone_center: Vector2 = Vector2.ZERO) -> bool:
 	state = State.CAST_IDLE
 	GameManager.fishing_active = true
 	_timer = randf_range(CAST_WAIT_MIN, CAST_WAIT_MAX)
-	SFX.play("splash")
+	_splash_serial += 1
+	SFX.play("cast")
+	_schedule_landing_splash(_splash_serial)
 	queue_redraw()
 	return true
+
+## Bobber mendarat: splash sedikit setelah whoosh lempar (batal kalau mancing dibatalkan).
+## serial = penanda cast; cast baru / reset membatalkan splash lama.
+func _schedule_landing_splash(serial: int) -> void:
+	if not is_inside_tree():
+		return
+	get_tree().create_timer(0.6).timeout.connect(_play_landing_splash.bind(serial))
+
+func _play_landing_splash(serial: int) -> void:
+	if serial != _splash_serial:
+		return
+	if state == State.CAST_IDLE:
+		SFX.play("splash")
 
 ## Dipanggil Player saat F ditekan. True = event terkonsumsi.
 func on_interact() -> bool:
@@ -70,13 +86,15 @@ func _process(delta: float) -> void:
 		_timer -= delta
 		if _timer <= 0.0:
 			# Stage 2: ikan menggigit, pemain punya waktu tekan F.
-			SFX.play("splash")
+			SFX.play("bite")
 			state = State.NIBBLE_WARNING
 			_timer = randf_range(NIBBLE_MIN, NIBBLE_MAX)
 			queue_redraw()
 	elif state == State.NIBBLE_WARNING:
 		_timer -= delta
 		if _timer <= 0.0:
+			# Telat tekan F: ikan lepas (SFX sama dengan kalah minigame).
+			SFX.play("escape")
 			GameManager.notify("Yah, ikan lepas...")
 			_reset()
 
@@ -106,6 +124,7 @@ func _on_minigame_finished(won: bool) -> void:
 func _reset() -> void:
 	state = State.IDLE
 	_pending = ""
+	_splash_serial += 1
 	GameManager.fishing_active = false
 	queue_redraw()
 

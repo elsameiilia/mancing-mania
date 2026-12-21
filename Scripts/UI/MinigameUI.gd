@@ -123,6 +123,7 @@ func open(item_id: String) -> void:
 	_layout()
 	visible = true
 	move_to_front()
+	SFX.bgm_overlay("bgm_minigame")
 
 ## Panel selalu di kanan-tengah layar (tidak tergantung kamera / posisi player).
 func _place_panel() -> void:
@@ -213,8 +214,15 @@ func _layout() -> void:
 
 func _end(won: bool) -> void:
 	visible = false
+	SFX.clear_bgm_overlay()
+	if won:
+		var junk := DataManager.rarity_of(_item_id) == "Trash"
+		SFX.play("catch_junk" if junk else "catch")
+	else:
+		SFX.play("escape")
 	SignalBus.minigame_finished.emit(won)
 
 ## Tutup paksa tanpa emit hasil (dipakai saat Esc membatalkan mancing).
 func force_close() -> void:
 	visible = false
+	SFX.clear_bgm_overlay()

@@ -276,13 +276,22 @@ func open(zone: Node = null) -> void:
 	_sel_id = ""
 	_qty = 1
 	visible = true
+	SFX.bgm_overlay("bgm_shop")
 	_sync_zone_info()
 	_set_line("hello")
 	_refresh_tabs()
 	_rebuild()
 
 func close() -> void:
+	if not visible:
+		return
 	visible = false
+	SFX.clear_bgm_overlay()
+	# Tutup toko: potong VO jual/beli/sapa yang mungkin masih jalan, lalu tick + salam penutup.
+	for k in ["vo_shop_hello", "vo_shop_buy", "vo_shop_sell"]:
+		SFX.stop(k)
+	SFX.play("ui", -6.0)
+	SFX.play("vo_shop_bye")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -325,7 +334,7 @@ func _move_selection(dir: int) -> void:
 	var b = r["btn"]
 	if b is Control:
 		_scroll.ensure_control_visible(b)
-	SFX.play("ui", -8.0)
+	SFX.play("ui", -6.0)
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -371,12 +380,12 @@ func _set_line(kind: String) -> void:
 		_dialogue_label.text = _random_line("hello")
 		_revert_timer = 0.0
 		_last_vo = ""
-		SFX.play("vo_shop_hello", -4.0)
+		SFX.play("vo_shop_hello")
 		return
 	_dialogue_label.text = _random_line(kind)
 	_revert_timer = LINE_HOLD_TIME
 	if _last_vo != kind:
-		SFX.play("vo_shop_" + kind, -4.0)
+		SFX.play("vo_shop_" + kind)
 		_last_vo = kind
 
 func line_kind() -> String:
@@ -395,6 +404,7 @@ func _switch_tab(tab: String) -> void:
 	_sel_kind = ""
 	_sel_id = ""
 	_qty = 1
+	SFX.play("ui")
 	_refresh_tabs()
 	_rebuild()
 

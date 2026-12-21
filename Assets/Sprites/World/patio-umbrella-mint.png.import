@@ -2,22 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8h7ypkrf2ry5"
-path="res://.godot/imported/tile_0109.png-3a4ae2d2787266809c878b2caf6c8f6d.ctex"
+uid="uid://d1cb61fubfe1w"
+path="res://.godot/imported/patio-umbrella-mint.png-781cb6086a73dfd27088f8d45a95f91e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Tilemaps/farm/tile_0109.png"
-dest_files=["res://.godot/imported/tile_0109.png-3a4ae2d2787266809c878b2caf6c8f6d.ctex"]
+source_file="res://Assets/Sprites/World/patio-umbrella-mint.png"
+dest_files=["res://.godot/imported/patio-umbrella-mint.png-781cb6086a73dfd27088f8d45a95f91e.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
-compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -26,8 +25,6 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=false
-mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
