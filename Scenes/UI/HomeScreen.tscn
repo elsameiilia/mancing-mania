@@ -1,6 +1,136 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ke8yioxl10ij"]
 
-[ext_resource type="Script" path="res://Scripts/UI/HomeScreen.gd" id="1_home"]
+[ext_resource type="Script" uid="uid://bypatpxognckf" path="res://Scripts/UI/HomeScreen.gd" id="1_home"]
+[ext_resource type="Theme" uid="uid://bv3dvjofm5rcv" path="res://Assets/UI/ui_theme.tres" id="2_theme"]
 
-[node name="HomeScreen" type="Node2D"]
+[node name="HomeScreen" type="Node2D" unique_id=1437731502]
 script = ExtResource("1_home")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=434354625]
+
+[node name="Root" type="Control" parent="UI" unique_id=670343696]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 3.0
+offset_top = 72.0
+offset_right = 3.0
+offset_bottom = 72.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="TitleBox" type="VBoxContainer" parent="UI/Root" unique_id=526644611]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 54.0
+offset_bottom = 150.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="UI/Root/TitleBox" unique_id=395429946]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HomeTitle"
+text = "MANCING MANIA"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="UI/Root/TitleBox" unique_id=1841877731]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HomeSubtitle"
+text = "Blater Fishing Simulator"
+horizontal_alignment = 1
+
+[node name="MenuArea" type="CenterContainer" parent="UI/Root" unique_id=1929725823]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -240.0
+offset_top = -520.0
+offset_right = 240.0
+offset_bottom = -166.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="MenuPanel" type="PanelContainer" parent="UI/Root/MenuArea" unique_id=1089396377]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="UI/Root/MenuArea/MenuPanel" unique_id=91122463]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="Content" type="VBoxContainer" parent="UI/Root/MenuArea/MenuPanel/Margin" unique_id=174641134]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SaveInfo" type="Label" parent="UI/Root/MenuArea/MenuPanel/Margin/Content" unique_id=1037583988]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
+
+[node name="ContinueButton" type="Button" parent="UI/Root/MenuArea/MenuPanel/Margin/Content" unique_id=1243079930]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_type_variation = &"PrimaryButton"
+text = "Lanjut"
+
+[node name="NewGameButton" type="Button" parent="UI/Root/MenuArea/MenuPanel/Margin/Content" unique_id=1564058226]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Mulai Baru"
+
+[node name="SettingsButton" type="Button" parent="UI/Root/MenuArea/MenuPanel/Margin/Content" unique_id=1696848245]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Pengaturan"
+
+[node name="HelpButton" type="Button" parent="UI/Root/MenuArea/MenuPanel/Margin/Content" unique_id=1007419649]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Bantuan"
+
+[node name="QuitButton" type="Button" parent="UI/Root/MenuArea/MenuPanel/Margin/Content" unique_id=414359856]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Keluar"
+
+[node name="ConfirmDialog" type="ConfirmationDialog" parent="." unique_id=124012969]
+unique_name_in_owner = true
+title = "Mulai Baru"
+ok_button_text = "Mulai Baru"
+dialog_text = "Hapus progress sekarang dan mulai dari awal?"
+cancel_button_text = "Batal"
+
+[connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/ContinueButton" to="." method="_on_continue"]
+[connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/NewGameButton" to="." method="_on_new_game_pressed"]
+[connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/SettingsButton" to="." method="_on_settings"]
+[connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/HelpButton" to="." method="_on_help"]
+[connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/QuitButton" to="." method="quit_game"]
+[connection signal="confirmed" from="ConfirmDialog" to="." method="_on_new_game_confirmed"]

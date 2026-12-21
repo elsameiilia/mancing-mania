@@ -625,9 +625,126 @@ func _test_menu(fails: Array[String]) -> void:
 	MenuUI.open_help()
 	if MenuUI.view != MenuUI.VIEW_HELP:
 		fails.append("open_help harus pindah ke view help")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL:
+		fails.append("bantuan harus membuka tab tutorial mancing")
+	var tutorial_tabs: Array = MenuUI.tutorial_tabs()
+	if tutorial_tabs.size() < 5:
+		fails.append("panel bantuan harus punya minimal 5 tutorial, dapat %d" % tutorial_tabs.size())
+	if not MenuUI._help_tab_buttons.has(MenuUI.HELP_TAB_CONTROLS):
+		fails.append("panel bantuan harus tetap punya tab Kontrol")
+	if MenuUI._help_tabs != null and MenuUI._help_tabs.get_child_count() != tutorial_tabs.size() + 1:
+		fails.append("jumlah tombol tab harus = semua tutorial + Kontrol")
+	var tutorial_tokens := {
+		MenuUI.HELP_TAB_TUTORIAL: ["[F]", "!"],
+		MenuUI.HELP_TAB_BASICS: ["[WASD]", "[F]", "[B]", "[Esc]"],
+		MenuUI.HELP_TAB_BAG: ["[B]", "[E]", "Buang 1"],
+		MenuUI.HELP_TAB_SHOP: ["[Q]", "[R]", "[-]", "[+]", "[Enter]", "[F]", "[Esc]"],
+		MenuUI.HELP_TAB_UNLOCK: ["[F]", "2.000", "5.000"],
+	}
+	var tutorial_state_before := {
+		"coins": GameManager.coins,
+		"bag": GameManager.bag.duplicate(true),
+		"active_bait": GameManager.active_bait,
+		"unlocked": GameManager.unlocked_maps.duplicate(true),
+		"map": GameManager.current_map_id,
+		"fishing_active": GameManager.fishing_active,
+		"ui_open": GameManager.ui_open,
+	}
+	var last_sfx := str(SFX.last_played)
+	for tab_v in tutorial_tabs:
+		var tab := str(tab_v)
+		MenuUI._show_help_tab(tab)
+		if MenuUI.help_tab() != tab:
+			fails.append("tab tutorial '%s' harus aktif setelah dipilih" % tab)
+		var demo: TutorialDemoBase = MenuUI.tutorial_demo(tab)
+		if demo == null:
+			fails.append("tab tutorial '%s' harus punya demo" % tab)
+			continue
+		if MenuUI._tutorial_demo != demo:
+			fails.append("demo aktif tab '%s' harus menunjuk ke demo tab itu" % tab)
+		if not demo.has_sprite():
+			fails.append("demo tutorial '%s' harus memakai sprite Player" % tab)
+		if not MenuUI._help_tab_pages.has(tab) or not (MenuUI._help_tab_pages[tab] as Control).visible:
+			fails.append("halaman tutorial '%s' harus terlihat" % tab)
+		if not MenuUI._help_tutorial.visible or MenuUI._help_controls.visible:
+			fails.append("tab tutorial '%s' harus menyembunyikan tabel Kontrol" % tab)
+		if not demo.is_running():
+			fails.append("demo tutorial '%s' harus berjalan saat tab aktif" % tab)
+		for other_v in tutorial_tabs:
+			var other := str(other_v)
+			if other == tab:
+				continue
+			var od: TutorialDemoBase = MenuUI.tutorial_demo(other)
+			if od != null and od.is_running():
+				fails.append("demo tutorial '%s' harus berhenti saat tab '%s' aktif" % [other, tab])
+		var step_texts: Array = demo.step_texts()
+		if MenuUI._tutorial_step_labels.size() != step_texts.size():
+			fails.append("jumlah label langkah tab '%s' harus sama dengan fase demo" % tab)
+		else:
+			for i in step_texts.size():
+				var step_label := MenuUI._tutorial_step_labels[i] as Label
+				if step_label == null or step_label.text != str(step_texts[i]):
+					fails.append("label langkah %d tab '%s' harus sesuai teks tutorial" % [i + 1, tab])
+		if demo.step_count() != step_texts.size() or demo.phase_labels().size() != step_texts.size():
+			fails.append("fase/label demo '%s' harus sama banyak dengan langkah" % tab)
+		var tutorial_text := MenuUI.tutorial_text_for(tab)
+		if MenuUI.tutorial_text() != tutorial_text:
+			fails.append("tutorial_text() harus mengembalikan langkah tab aktif '%s'" % tab)
+		for token in tutorial_tokens.get(tab, []):
+			if not tutorial_text.contains(str(token)):
+				fails.append("teks tutorial '%s' harus menyebut %s" % [tab, str(token)])
+		demo.restart()
+		demo.set_running(true)
+		var seen_steps := {}
+		var total_seconds := 0.0
+		for seconds in demo.phase_seconds():
+			total_seconds += float(seconds)
+		for i in range(int(ceil(total_seconds / 0.1)) + 8):
+			demo.advance(0.1)
+			seen_steps[demo.active_step()] = true
+		if seen_steps.size() != step_texts.size():
+			fails.append("animasi tutorial '%s' harus melewati semua langkah (%d/%d)" % [tab, seen_steps.size(), step_texts.size()])
+		if demo.phase_label() == "":
+			fails.append("demo tutorial '%s' harus punya label fase aktif" % tab)
+		MenuUI._on_tutorial_restart(tab)
+		if demo.active_step() != 0:
+			fails.append("Putar ulang tutorial '%s' harus kembali ke langkah 1" % tab)
+		if not demo.is_running():
+			fails.append("demo tutorial '%s' harus berjalan lagi setelah Putar ulang" % tab)
+	if str(SFX.last_played) != last_sfx:
+		fails.append("semua animasi tutorial tidak boleh memutar SFX")
+	var tutorial_state_after := {
+		"coins": GameManager.coins,
+		"bag": GameManager.bag.duplicate(true),
+		"active_bait": GameManager.active_bait,
+		"unlocked": GameManager.unlocked_maps.duplicate(true),
+		"map": GameManager.current_map_id,
+		"fishing_active": GameManager.fishing_active,
+		"ui_open": GameManager.ui_open,
+	}
+	if tutorial_state_after != tutorial_state_before:
+		fails.append("semua animasi tutorial tidak boleh mengubah state game")
+	MenuUI._show_help_tab(MenuUI.HELP_TAB_CONTROLS)
+	if not MenuUI._help_controls.visible or MenuUI._help_tutorial.visible:
+		fails.append("tab Kontrol harus menampilkan tabel kontrol")
+	if not MenuUI.help_text().contains("[WASD]"):
+		fails.append("tab Kontrol harus tetap berisi kontrol lama")
+	for tab_v in tutorial_tabs:
+		var demo_k: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
+		if demo_k != null and demo_k.is_running():
+			fails.append("semua demo tutorial harus berhenti saat tab Kontrol aktif")
+	MenuUI._show_help_tab(MenuUI.HELP_TAB_TUTORIAL)
+	if not MenuUI._help_tutorial.visible or MenuUI._help_controls.visible:
+		fails.append("tab Tutorial harus menampilkan animasi + langkah")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL or MenuUI._tutorial_demo == null or not MenuUI._tutorial_demo.is_running():
+		fails.append("kembali ke tab Tutorial harus menjalankan demo mancing lagi")
 	MenuUI._unhandled_input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_PAUSE:
 		fails.append("[Esc] di bantuan harus balik ke panel jeda")
+	for tab_v in tutorial_tabs:
+		var demo_c: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
+		if demo_c != null and demo_c.is_running():
+			fails.append("animasi tutorial '%s' harus berhenti saat panel bantuan ditutup" % str(tab_v))
 
 	# tombol Simpan: simpan + status label
 	SaveManager.save_on_exit = false
@@ -726,6 +843,36 @@ func _test_home(fails: Array[String]) -> void:
 	for label in ["Lanjut", "Mulai Baru", "Pengaturan", "Bantuan", "Keluar"]:
 		if not home.has_button(label):
 			fails.append("tombol Home hilang: " + label)
+	# Home UI = scene + theme resource (Assets/UI/ui_theme.tres)
+	var home_root := home.get_node_or_null("UI/Root") as Control
+	if home_root == null or home_root.theme == null:
+		fails.append("UI/Root Home harus punya theme (Assets/UI/ui_theme.tres)")
+	else:
+		var th := home_root.theme
+		for pair in [["PrimaryButton", "Button"], ["Caption", "Label"], ["Hint", "Label"],
+				["HomeTitle", "Label"], ["HomeSubtitle", "Label"]]:
+			if th.get_type_variation_base(pair[0]) != pair[1]:
+				fails.append("theme Home harus punya variasi %s (base %s)" % [pair[0], pair[1]])
+		if th.get_font_size("font_size", "HomeTitle") != 54:
+			fails.append("font HomeTitle harus 54, dapat %d" % th.get_font_size("font_size", "HomeTitle"))
+		if th.get_font_size("font_size", "Caption") != 12 or th.get_font_size("font_size", "Hint") != 11:
+			fails.append("font Caption/Hint harus 12/11")
+		if th.get_font_size("font_size", "Button") != 16:
+			fails.append("font Button harus 16")
+	var home_panel := home.get_node_or_null("%MenuPanel") as Control
+	if home_panel == null or home_panel.custom_minimum_size.x < 420.0:
+		fails.append("MenuPanel Home harus punya lebar minimum 420")
+	var home_title := home.get_node_or_null("%Title") as Label
+	if home_title == null or home_title.theme_type_variation != &"HomeTitle":
+		fails.append("judul Home harus pakai variasi HomeTitle")
+	if home._save_info.theme_type_variation != &"Caption":
+		fails.append("SaveInfo Home harus pakai variasi Caption")
+	for label in ["Lanjut", "Mulai Baru", "Pengaturan", "Bantuan", "Keluar"]:
+		var btn: Button = home._buttons[label]
+		if btn.custom_minimum_size != Vector2(360, 42):
+			fails.append("tombol Home %s harus 360x42" % label)
+	if (home._buttons["Lanjut"] as Button).theme_type_variation != &"PrimaryButton":
+		fails.append("tombol Lanjut Home harus pakai variasi PrimaryButton")
 
 	# tanpa progress: Lanjut nonaktif
 	SaveManager.delete_save()
@@ -757,9 +904,19 @@ func _test_home(fails: Array[String]) -> void:
 	(home._buttons["Bantuan"] as Button).pressed.emit()
 	if MenuUI.view != MenuUI.VIEW_HELP:
 		fails.append("tombol Bantuan Home harus membuka panel bantuan")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL or MenuUI._tutorial_demo == null:
+		fails.append("Bantuan dari Home harus membuka tutorial mancing")
+	if MenuUI._help_tabs.get_child_count() != MenuUI.tutorial_tabs().size() + 1:
+		fails.append("Bantuan dari Home harus menampilkan semua tab tutorial + Kontrol")
+	if MenuUI._tutorial_demo != null and not MenuUI._tutorial_demo.is_running():
+		fails.append("animasi tutorial dari Home harus langsung berjalan")
 	MenuUI._unhandled_input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_NONE or get_tree().paused:
 		fails.append("[Esc] di bantuan Home harus menutup panel tanpa pause")
+	for tab_v in MenuUI.tutorial_tabs():
+		var hd: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
+		if hd != null and hd.is_running():
+			fails.append("animasi tutorial '%s' harus berhenti setelah Bantuan Home ditutup" % str(tab_v))
 
 	# Mulai Baru: baru reset setelah konfirmasi
 	GameManager.coins = 999
@@ -794,16 +951,20 @@ func _test_home(fails: Array[String]) -> void:
 	if MenuUI.home_mode:
 		fails.append("MenuUI.home_mode harus false setelah Home ditutup")
 
-	# Home versi asli: background map terpasang, Player dibuang, kamera di dalam map
+	# Home versi asli: background map terpasang, Player dibuang, kamera di dalam map,
+	# diorama HomePlayback (4 aktor dekorasi dari sprite Player, tanpa efek ke state game)
 	var home_bg = packed.instantiate()
 	home_bg.change_scene_allowed = false
 	home_bg.quit_allowed = false
 	add_child(home_bg)
+	var home_actors_ref: Array = []
 	if home_bg._world == null:
 		fails.append("Home harus memasang background map")
 	else:
 		if home_bg._world.get_node_or_null("Player") != null:
 			fails.append("Player harus dibuang dari background Home")
+		if home_bg._world.find_children("*", "Camera2D", true, false).size() > 0:
+			fails.append("background Home tidak boleh punya Camera2D selain HomeCamera")
 		if home_bg._camera == null:
 			fails.append("Home harus punya HomeCamera")
 		else:
@@ -811,7 +972,180 @@ func _test_home(fails: Array[String]) -> void:
 				fails.append("HomeCamera harus dapat bounds dari map")
 			elif not home_bg._camera.bounds.has_point(home_bg._camera.position):
 				fails.append("HomeCamera harus mulai di dalam bounds map (%s)" % str(home_bg._camera.position))
+			if home_bg._camera.get_parent() != home_bg:
+				fails.append("HomeCamera harus anak langsung HomeScreen")
+			if home_bg.get_viewport().get_camera_2d() != home_bg._camera:
+				fails.append("kamera aktif di Home harus HomeCamera")
+		var pb = home_bg._playback
+		if pb == null:
+			fails.append("Home harus memasang HomePlayback")
+		else:
+			pb.set_process(false)
+			home_actors_ref = pb.actors.duplicate()
+			if pb.actors.size() != 4:
+				fails.append("HomePlayback harus punya 4 aktor, dapat %d" % pb.actors.size())
+			if pb.fishers.size() != 2 or pb.walker == null or pb.idler == null:
+				fails.append("HomePlayback harus punya 1 walker, 2 fisher, 1 idler")
+			# Semua titik & jalur walker/idler harus di darat & tidak menembus collision
+			# map (pohon/pagar/bangunan); pelampung harus jatuh di air
+			var land_points: Array = [pb.WALKER_START, pb.IDLER_HOME, pb.IDLER_SPOT]
+			var route_points: Array = [pb.WALKER_START]
+			for p in pb.WALKER_PRELUDE:
+				land_points.append(p)
+				route_points.append(p)
+			for entry in pb.WALKER_ROUTE:
+				land_points.append(entry["pos"])
+				route_points.append(entry["pos"])
+			for spot in pb.FISHER_SPOTS:
+				land_points.append(spot["pos"])
+			for p in land_points:
+				if _home_pos_blocked(home_bg._world, p):
+					fails.append("titik aktor Home kena air/collision map: %s" % str(p))
+			var closure_index: int = 1 + pb.WALKER_PRELUDE.size()
+			for i in route_points.size():
+				var a_pt: Vector2 = route_points[i]
+				var b_pt: Vector2 = route_points[i + 1] if i + 1 < route_points.size() else route_points[closure_index]
+				var seg_steps := int(ceil(a_pt.distance_to(b_pt) / 4.0))
+				for s in range(seg_steps + 1):
+					var sample: Vector2 = a_pt.lerp(b_pt, float(s) / maxf(float(seg_steps), 1.0))
+					if _home_pos_blocked(home_bg._world, sample):
+						fails.append("jalur walker Home menembus air/pohon/bangunan: %s -> %s" % [str(a_pt), str(b_pt)])
+						break
+			var idler_steps := int(ceil(pb.IDLER_HOME.distance_to(pb.IDLER_SPOT) / 4.0))
+			for s in range(idler_steps + 1):
+				var sample: Vector2 = pb.IDLER_HOME.lerp(pb.IDLER_SPOT, float(s) / maxf(float(idler_steps), 1.0))
+				if _home_pos_blocked(home_bg._world, sample):
+					fails.append("jalur idler Home menembus air/collision map")
+					break
+			var cast_checks: Array = []
+			for entry in pb.WALKER_ROUTE:
+				if str(entry.get("act", "")) == "fish":
+					cast_checks.append(entry["pos"] + (entry["face"] as Vector2) * 30.0)
+			for spot in pb.FISHER_SPOTS:
+				cast_checks.append(spot["pos"] + (spot["face"] as Vector2) * 30.0)
+			for p in cast_checks:
+				if not home_bg._world.is_water_at(p):
+					fails.append("pelampung aktor Home harus jatuh di air: %s" % str(p))
+			# Aktor cuma visual: tanpa script Player/FishingMachine, kamera, fisika, grup player, tint
+			var player_script := load("res://Scripts/Player/Player.gd")
+			var fishing_script := load("res://Scripts/Fishing/FishingMachine.gd")
+			for actor in pb.actors:
+				if actor.is_in_group("player"):
+					fails.append("aktor Home tidak boleh masuk grup player")
+				if actor is CharacterBody2D:
+					fails.append("aktor Home tidak boleh CharacterBody2D (Player asli)")
+				if actor.get_script() == player_script or actor.get_script() == fishing_script:
+					fails.append("aktor Home tidak boleh memakai script Player/FishingMachine")
+				if actor.get_node_or_null("Camera2D") != null or actor.get_node_or_null("FishingMachine") != null:
+					fails.append("aktor Home tidak boleh punya Camera2D/FishingMachine")
+				if not actor.find_children("*", "Camera2D", true, false).is_empty():
+					fails.append("aktor Home tidak boleh punya Camera2D")
+				if not actor.find_children("*", "CollisionObject2D", true, false).is_empty():
+					fails.append("aktor Home tidak boleh punya fisika (CollisionObject2D)")
+				var spr := actor.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+				if spr == null or spr.sprite_frames == null:
+					fails.append("aktor Home harus punya AnimatedSprite2D + SpriteFrames")
+				elif not spr.sprite_frames.has_animation("fishing_right") or not spr.sprite_frames.has_animation("walk_left"):
+					fails.append("aktor Home harus memakai animasi asli Player")
+				if actor.modulate != Color.WHITE:
+					fails.append("aktor Home harus tanpa tint (modulate putih)")
+			# Simulasi playback 90 dtk: aktivitas jalan/mancing/mondar-mandir berjalan,
+			# tanpa menyentuh state game, tanpa UI, tanpa SFX, tanpa menembus air/pohon/bangunan, kamera diam.
+			var coins_before := GameManager.coins
+			var bag_before := str(GameManager.bag)
+			var bait_before := GameManager.active_bait
+			var fishing_before := GameManager.fishing_active
+			var ui_before := GameManager.ui_open
+			var map_before := GameManager.current_map_id
+			var sfx_before := SFX.last_played
+			var cam_before: Vector2 = home_bg._camera.position
+			var walker_start: Vector2 = pb.walker.position
+			var seen_walker_moved := false
+			var seen_walker_fish := false
+			var seen_walker_nibble := false
+			var seen_walker_shop := false
+			var seen_walker_right_pond := false
+			var seen_fisher_nibble := [false, false]
+			var seen_bobber := false
+			var seen_idler_moved := false
+			var seen_blocked := false
+			var seen_ui := false
+			var dt := 1.0 / 30.0
+			for step in range(int(90.0 / dt)):
+				pb.advance(dt)
+				for actor in pb.actors:
+					if _home_pos_blocked(home_bg._world, actor.position):
+						seen_blocked = true
+				if pb.walker.position.distance_to(walker_start) > 8.0:
+					seen_walker_moved = true
+				if pb.walker.position.distance_to(Vector2(248, 168)) < 4.0:
+					seen_walker_shop = true
+				if pb.walker.position.distance_to(Vector2(728, 440)) < 4.0:
+					seen_walker_right_pond = true
+				if pb.walker.mode == pb.walker.Mode.FISH:
+					seen_walker_fish = true
+					if pb.walker.fish_phase == pb.walker.FishPhase.NIBBLE:
+						seen_walker_nibble = true
+				for fi in pb.fishers.size():
+					var fisher = pb.fishers[fi]
+					if fisher.mode == fisher.Mode.FISH and fisher.fish_phase == fisher.FishPhase.NIBBLE:
+						seen_fisher_nibble[fi] = true
+					if fisher.bobber_local() != Vector2.ZERO:
+						seen_bobber = true
+				if pb.idler.position.distance_to(pb.IDLER_HOME) > 8.0:
+					seen_idler_moved = true
+				if GameManager.ui_open or GameUI.hud.visible or GameUI.minigame.visible \
+						or GameUI.shop_visible() or GameUI.bag.visible:
+					seen_ui = true
+			if not seen_walker_moved:
+				fails.append("walker Home harus berjalan")
+			if not seen_walker_shop:
+				fails.append("walker Home harus mampir ke depan toko")
+			if not seen_walker_fish or not seen_walker_nibble:
+				fails.append("walker Home harus mancing sampai tanda !")
+			if not seen_walker_right_pond:
+				fails.append("walker Home harus sampai kolam kanan-bawah")
+			if not seen_fisher_nibble[0] or not seen_fisher_nibble[1]:
+				fails.append("2 pemancing diam Home harus mancing di kedua kolam")
+			if not seen_bobber:
+				fails.append("aktor mancing Home harus menampilkan pelampung")
+			if not seen_idler_moved:
+				fails.append("idler Home harus mondar-mandir di depan toko")
+			if seen_blocked:
+				fails.append("aktor Home tidak boleh masuk ke air/menembus pohon atau bangunan")
+			if seen_ui:
+				fails.append("playback Home tidak boleh menampilkan HUD/UI apa pun")
+			if home_bg._camera.position != cam_before:
+				fails.append("HomeCamera tidak boleh ikut bergerak karena aktor")
+			if GameManager.coins != coins_before:
+				fails.append("playback Home tidak boleh mengubah koin")
+			if str(GameManager.bag) != bag_before:
+				fails.append("playback Home tidak boleh mengubah tas")
+			if GameManager.active_bait != bait_before:
+				fails.append("playback Home tidak boleh mengubah umpan aktif")
+			if GameManager.fishing_active != fishing_before:
+				fails.append("playback Home tidak boleh mengubah fishing_active")
+			if GameManager.ui_open != ui_before:
+				fails.append("playback Home tidak boleh mengubah ui_open")
+			if GameManager.current_map_id != map_before:
+				fails.append("playback Home tidak boleh mengubah current_map_id")
+			if SFX.last_played != sfx_before:
+				fails.append("playback Home harus senyap (SFX tidak boleh berbunyi)")
+			# stop() menghentikan tick aktor
+			pb.stop()
+			var stop_positions: Array = []
+			for actor in pb.actors:
+				stop_positions.append(actor.position)
+			pb.advance(1.0)
+			for i in pb.actors.size():
+				if pb.actors[i].position != stop_positions[i]:
+					fails.append("HomePlayback.stop() harus menghentikan gerak aktor")
+					break
 	home_bg.free()
+	for actor in home_actors_ref:
+		if is_instance_valid(actor):
+			fails.append("aktor Home harus ikut terhapus saat Home ditutup")
+			break
 	if not GameUI.hud.visible or MenuUI.home_mode:
 		fails.append("Home background harus memulihkan HUD & home_mode saat ditutup")
 
@@ -819,6 +1153,33 @@ func _test_home(fails: Array[String]) -> void:
 	SaveManager.delete_save()
 	SaveManager.has_progress = false
 	SaveManager.reset_to_new_game()
+
+## True kalau titik kena air, tile collision (Ground/Decor/Decor2), atau StaticBody2D map.
+func _home_pos_blocked(world: Node2D, pos: Vector2) -> bool:
+	if world.is_water_at(pos):
+		return true
+	for layer in world.find_children("*", "TileMapLayer", true, false):
+		var l: TileMapLayer = layer as TileMapLayer
+		var cell: Vector2i = l.local_to_map(l.to_local(pos))
+		var td: TileData = l.get_cell_tile_data(cell)
+		if td != null and td.get_collision_polygons_count(0) > 0:
+			return true
+	for body in world.find_children("*", "StaticBody2D", true, false):
+		var sb: StaticBody2D = body as StaticBody2D
+		for cs in sb.get_children():
+			if not (cs is CollisionShape2D):
+				continue
+			var c2: CollisionShape2D = cs as CollisionShape2D
+			var gpos: Vector2 = sb.global_position + c2.position
+			var shape: Shape2D = c2.shape
+			if shape is RectangleShape2D:
+				var r: RectangleShape2D = shape as RectangleShape2D
+				if Rect2(gpos - r.size * 0.5, r.size).has_point(pos):
+					return true
+			elif shape is CircleShape2D:
+				if pos.distance_to(gpos) <= (shape as CircleShape2D).radius:
+					return true
+	return false
 
 func _test_footsteps(fails: Array[String]) -> void:
 	var mon = SFX.get_node_or_null("FootstepMonitor")
@@ -1639,6 +2000,35 @@ func _run_interactive() -> void:
 	MenuUI.open_help()
 	await tree.process_frame
 	_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP)
+	if MenuUI._panel.size.x > MenuUI.PANEL_W + 1.0:
+		fails.append("panel bantuan tidak boleh melebar melebihi %.0f px karena tab (dapat %.1f)" % [MenuUI.PANEL_W, MenuUI._panel.size.x])
+	var tabs_rect: Rect2 = MenuUI._help_tabs.get_global_rect()
+	for key in MenuUI._help_tab_buttons:
+		var tb := MenuUI._help_tab_buttons[key] as Button
+		if tb == null or tb.size.x <= 0.0 or tb.size.y <= 0.0:
+			fails.append("tombol tab bantuan '%s' harus punya ukuran" % str(key))
+			continue
+		var br: Rect2 = tb.get_global_rect()
+		if br.position.x < tabs_rect.position.x - 1.0 or br.end.x > tabs_rect.end.x + 1.0:
+			fails.append("tombol tab bantuan '%s' keluar dari baris tab" % str(tb.text))
+	for tab_v in MenuUI.tutorial_tabs():
+		var tab := str(tab_v)
+		MenuUI._show_help_tab(tab)
+		await tree.process_frame
+		_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP + ":" + tab)
+		if MenuUI._panel.size.x > MenuUI.PANEL_W + 1.0:
+			fails.append("panel bantuan tab '%s' tidak boleh melebar melebihi %.0f px (dapat %.1f)" % [tab, MenuUI.PANEL_W, MenuUI._panel.size.x])
+		var demo_l: TutorialDemoBase = MenuUI.tutorial_demo(tab)
+		if demo_l == null:
+			fails.append("demo tab '%s' harus ada saat layout check" % tab)
+		elif demo_l.size.x <= 0.0 or demo_l.size.y <= 0.0 or demo_l.size.x > vp_size.x or demo_l.size.y > vp_size.y:
+			fails.append("ukuran demo tab '%s' harus valid di dalam layar, dapat %s" % [tab, str(demo_l.size)])
+		var page_l := MenuUI._help_tab_pages.get(tab) as Control
+		if page_l != null and page_l.size.x <= 0.0:
+			fails.append("halaman tutorial '%s' harus punya ukuran" % tab)
+	MenuUI._show_help_tab(MenuUI.HELP_TAB_CONTROLS)
+	await tree.process_frame
+	_check_menu_panel(fails, vp_size, MenuUI.VIEW_HELP + ":controls")
 	MenuUI.close()
 	if MenuUI.is_open() or tree.paused:
 		fails.append("menu jeda harus tertutup & unpause setelah layout check")

@@ -15,11 +15,27 @@ extends CanvasLayer
 const LAYER := 10
 const PANEL_W := 560.0
 const HOME_SCENE := "res://Scenes/UI/HomeScreen.tscn"
+const FISHING_TUTORIAL_SCRIPT := preload("res://Scripts/UI/FishingTutorialDemo.gd")
+const BASICS_TUTORIAL_SCRIPT := preload("res://Scripts/UI/BasicsTutorialDemo.gd")
+const BAG_TUTORIAL_SCRIPT := preload("res://Scripts/UI/BagTutorialDemo.gd")
+const SHOP_TUTORIAL_SCRIPT := preload("res://Scripts/UI/ShopTutorialDemo.gd")
+const UNLOCK_TUTORIAL_SCRIPT := preload("res://Scripts/UI/UnlockTutorialDemo.gd")
 
 const VIEW_NONE := ""
 const VIEW_PAUSE := "pause"
 const VIEW_SETTINGS := "settings"
 const VIEW_HELP := "help"
+
+const HELP_TAB_TUTORIAL := "tutorial"
+const HELP_TAB_BASICS := "basics"
+const HELP_TAB_BAG := "bag"
+const HELP_TAB_SHOP := "shop"
+const HELP_TAB_UNLOCK := "unlock"
+const HELP_TAB_CONTROLS := "controls"
+
+const TUTORIAL_TAB_ORDER := [
+	HELP_TAB_TUTORIAL, HELP_TAB_BASICS, HELP_TAB_BAG, HELP_TAB_SHOP, HELP_TAB_UNLOCK,
+]
 
 const COL_BG := Color(0.14, 0.12, 0.10, 0.98)
 const COL_BORDER := Color(0.55, 0.40, 0.25, 1.0)
@@ -75,6 +91,16 @@ var _sfx_slider: HSlider
 var _fullscreen_toggle: CheckButton
 var _settings_back: Button
 var _help_back: Button
+var _help_tabs: HBoxContainer
+var _help_tutorial: VBoxContainer
+var _help_controls: VBoxContainer
+var _help_tab_buttons: Dictionary = {}
+var _help_tab_pages: Dictionary = {}
+var _tutorial_demos: Dictionary = {}
+var _tutorial_steps: Dictionary = {}
+var _help_tab := HELP_TAB_TUTORIAL
+var _tutorial_demo: TutorialDemoBase
+var _tutorial_step_labels: Array = []
 ## View tujuan saat [Esc] ditekan di sub-panel (VIEW_PAUSE atau VIEW_NONE = tutup).
 var _back_view := VIEW_NONE
 ## True kalau menu ini yang mem-pause tree (supaya close() tidak meng-unpause hal lain).
@@ -189,7 +215,9 @@ func _show_view(v: String) -> void:
 			_focus(_music_slider)
 		VIEW_HELP:
 			_title.text = "BANTUAN"
+			_show_help_tab(HELP_TAB_TUTORIAL)
 			_focus(_help_back)
+	_sync_tutorial_running()
 
 func _back() -> void:
 	if _back_view == VIEW_PAUSE:
@@ -331,9 +359,69 @@ func _build_settings(content: VBoxContainer) -> void:
 
 func _build_help(content: VBoxContainer) -> void:
 	_help_box = VBoxContainer.new()
-	_help_box.add_theme_constant_override("separation", 2)
+	_help_box.add_theme_constant_override("separation", 8)
 	content.add_child(_help_box)
 
+	# Tab semua tutorial + tabel kontrol lama.
+	_help_tabs = HBoxContainer.new()
+	_help_tabs.add_theme_constant_override("separation", 4)
+	_help_box.add_child(_help_tabs)
+	for spec in _tutorial_specs():
+		var tab := str(spec["id"])
+		_help_tab_buttons[tab] = _tab_button(str(spec["tab"]), _on_help_tab.bind(tab))
+	_help_tab_buttons[HELP_TAB_CONTROLS] = _tab_button("Kontrol", _on_help_tab.bind(HELP_TAB_CONTROLS))
+	for tab in TUTORIAL_TAB_ORDER:
+		_help_tabs.add_child(_help_tab_buttons[str(tab)] as Button)
+	_help_tabs.add_child(_help_tab_buttons[HELP_TAB_CONTROLS] as Button)
+
+	# Tiap tutorial: halaman sendiri (demo + langkah + tombol Putar ulang).
+	_help_tutorial = VBoxContainer.new()
+	_help_tutorial.add_theme_constant_override("separation", 6)
+	_help_box.add_child(_help_tutorial)
+	for spec in _tutorial_specs():
+		var tab := str(spec["id"])
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 6)
+		page.visible = false
+		_help_tutorial.add_child(page)
+
+		var demo := _new_tutorial_demo(tab)
+		if demo == null:
+			continue
+		demo.name = str(spec["node"])
+		demo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		demo.step_changed.connect(_on_tutorial_step.bind(tab))
+		page.add_child(demo)
+
+		var labels: Array = []
+		var texts: Array = demo.step_texts()
+		for i in texts.size():
+			var step := _label(str(texts[i]), 12)
+			step.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			step.custom_minimum_size = Vector2(480, 0)
+			page.add_child(step)
+			labels.append(step)
+		_paint_step_labels(labels, 0)
+
+		var tutorial_row := HBoxContainer.new()
+		tutorial_row.add_theme_constant_override("separation", 8)
+		page.add_child(tutorial_row)
+		var restart := _button("Putar ulang", _on_tutorial_restart.bind(tab))
+		restart.custom_minimum_size = Vector2(160, 34)
+		tutorial_row.add_child(restart)
+		var tutorial_hint := _label("Animasi berulang otomatis.", 11)
+		tutorial_hint.modulate = Color(1, 1, 1, 0.55)
+		tutorial_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tutorial_row.add_child(tutorial_hint)
+
+		_help_tab_pages[tab] = page
+		_tutorial_demos[tab] = demo
+		_tutorial_steps[tab] = labels
+
+	# Tab kontrol: isi HELP_LINES yang lama (dipakai juga oleh help_text()).
+	_help_controls = VBoxContainer.new()
+	_help_controls.add_theme_constant_override("separation", 2)
+	_help_box.add_child(_help_controls)
 	for line in HELP_LINES:
 		var text := str(line)
 		var l := _label(text, 12)
@@ -341,10 +429,116 @@ func _build_help(content: VBoxContainer) -> void:
 			l.add_theme_color_override("font_color", COL_GOLD)
 		else:
 			l.add_theme_color_override("font_color", Color(1, 1, 1, 0.82))
-		_help_box.add_child(l)
+		_help_controls.add_child(l)
 
 	_help_back = _button("Kembali", _back)
 	_help_box.add_child(_help_back)
+	_show_help_tab(HELP_TAB_TUTORIAL)
+
+func _tutorial_specs() -> Array:
+	return [
+		{"id": HELP_TAB_TUTORIAL, "tab": "Tutorial Mancing", "node": "FishingTutorialDemo"},
+		{"id": HELP_TAB_BASICS, "tab": "Dasar", "node": "BasicsTutorialDemo"},
+		{"id": HELP_TAB_BAG, "tab": "Tas & Umpan", "node": "BagTutorialDemo"},
+		{"id": HELP_TAB_SHOP, "tab": "Toko", "node": "ShopTutorialDemo"},
+		{"id": HELP_TAB_UNLOCK, "tab": "Loket", "node": "UnlockTutorialDemo"},
+	]
+
+func _new_tutorial_demo(tab: String) -> TutorialDemoBase:
+	match tab:
+		HELP_TAB_TUTORIAL:
+			return FISHING_TUTORIAL_SCRIPT.new() as TutorialDemoBase
+		HELP_TAB_BASICS:
+			return BASICS_TUTORIAL_SCRIPT.new() as TutorialDemoBase
+		HELP_TAB_BAG:
+			return BAG_TUTORIAL_SCRIPT.new() as TutorialDemoBase
+		HELP_TAB_SHOP:
+			return SHOP_TUTORIAL_SCRIPT.new() as TutorialDemoBase
+		HELP_TAB_UNLOCK:
+			return UNLOCK_TUTORIAL_SCRIPT.new() as TutorialDemoBase
+	return null
+
+func _tab_button(text: String, cb: Callable) -> Button:
+	var b := _button(text, cb)
+	b.custom_minimum_size = Vector2(0, 30)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.toggle_mode = true
+	b.add_theme_font_size_override("font_size", 12)
+	return b
+
+func _on_help_tab(tab: String) -> void:
+	_show_help_tab(tab)
+
+func _show_help_tab(tab: String) -> void:
+	if tab != HELP_TAB_CONTROLS and not _help_tab_pages.has(tab):
+		tab = HELP_TAB_TUTORIAL
+	_help_tab = tab
+	for key in _help_tab_buttons:
+		var b := _help_tab_buttons[key] as Button
+		if b != null:
+			b.button_pressed = key == tab
+	var show_tutorial := _help_tab_pages.has(tab)
+	if _help_tutorial != null:
+		_help_tutorial.visible = show_tutorial
+	for key in _help_tab_pages:
+		var page := _help_tab_pages[key] as Control
+		if page != null:
+			page.visible = key == tab
+	if _help_controls != null:
+		_help_controls.visible = tab == HELP_TAB_CONTROLS
+	if show_tutorial:
+		_tutorial_demo = _tutorial_demos.get(tab) as TutorialDemoBase
+		_tutorial_step_labels = _tutorial_steps.get(tab, [])
+		if _tutorial_demo != null:
+			_tutorial_demo.restart()
+	_sync_tutorial_running()
+
+func _sync_tutorial_running() -> void:
+	for tab in TUTORIAL_TAB_ORDER:
+		var demo := _tutorial_demos.get(str(tab)) as TutorialDemoBase
+		if demo == null:
+			continue
+		demo.set_running(view == VIEW_HELP and _help_tab == str(tab))
+
+func _on_tutorial_restart(tab: String) -> void:
+	_show_help_tab(tab)
+
+func _on_tutorial_step(step: int, tab: String) -> void:
+	_paint_step_labels(_tutorial_steps.get(tab, []), step)
+
+func _paint_step_labels(labels: Array, step: int) -> void:
+	for i in labels.size():
+		var l := labels[i] as Label
+		if l != null:
+			l.add_theme_color_override("font_color", COL_GOLD if i == step else Color(1, 1, 1, 0.82))
+
+## Tab yang sedang aktif ("tutorial"/"basics"/"bag"/"shop"/"unlock"/"controls").
+func help_tab() -> String:
+	return _help_tab
+
+## Daftar id tab tutorial (tanpa tab Kontrol).
+func tutorial_tabs() -> Array:
+	return TUTORIAL_TAB_ORDER.duplicate()
+
+## Demo tutorial untuk tab tertentu (dipakai tes).
+func tutorial_demo(tab: String) -> TutorialDemoBase:
+	return _tutorial_demos.get(tab) as TutorialDemoBase
+
+## Teks semua langkah tutorial yang sedang aktif (dipakai tes).
+func tutorial_text() -> String:
+	return _tutorial_text_for_demo(_tutorial_demo)
+
+## Teks semua langkah tutorial untuk tab tertentu (dipakai tes).
+func tutorial_text_for(tab: String) -> String:
+	return _tutorial_text_for_demo(_tutorial_demos.get(tab) as TutorialDemoBase)
+
+func _tutorial_text_for_demo(demo: TutorialDemoBase) -> String:
+	if demo == null:
+		return ""
+	var out := ""
+	for line in demo.step_texts():
+		out += str(line) + "\n"
+	return out
 
 func _volume_row(bus_name: String, label_text: String) -> HSlider:
 	var row := HBoxContainer.new()
