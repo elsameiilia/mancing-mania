@@ -73,13 +73,14 @@ func walk_to(target: Vector2, on_done := Callable()) -> void:
 	_apply_walk_anim()
 	queue_redraw()
 
-## Mancing ke arah dir (cuma kiri/kanan yang punya animasi). casts = jumlah lemparan
+## Mancing ke arah dir (4 arah: kiri/kanan/depan/belakang). casts = jumlah lemparan
 ## sebelum selesai; -1 = ulang terus. on_done dipanggil setelah lemparan terakhir.
 func fish(dir: Vector2, casts := -1, on_done := Callable()) -> void:
 	mode = Mode.FISH
 	_timer = 0.0
 	_on_done = on_done
-	facing = Vector2.RIGHT if dir.x >= 0.0 else Vector2.LEFT
+	if dir.length_squared() > 0.0:
+		_face_toward(dir)
 	casts_left = casts
 	_start_cast()
 
@@ -106,7 +107,7 @@ func bobber_local() -> Vector2:
 		return Vector2.ZERO
 	if fish_phase != FishPhase.WAIT and fish_phase != FishPhase.NIBBLE:
 		return Vector2.ZERO
-	return Vector2(BOB_CAST_DISTANCE if facing.x >= 0.0 else -BOB_CAST_DISTANCE, 0.0)
+	return facing * BOB_CAST_DISTANCE
 
 func _advance_walk(delta: float) -> void:
 	var to := _target - position
@@ -181,7 +182,10 @@ func _dir_name() -> String:
 func _apply_idle_anim() -> void:
 	if _sprite == null:
 		return
-	_sprite.play(StringName("walk_" + _dir_name()))
+	var anim := StringName("idle_" + _dir_name())
+	if _sprite.sprite_frames == null or not _sprite.sprite_frames.has_animation(anim):
+		anim = StringName("walk_" + _dir_name())
+	_sprite.play(anim)
 	_sprite.stop()
 	_sprite.frame = 0
 
@@ -195,7 +199,9 @@ func _apply_walk_anim() -> void:
 func _apply_fish_anim() -> void:
 	if _sprite == null:
 		return
-	var anim := StringName("fishing_right" if facing.x >= 0.0 else "fishing_left")
+	var anim := StringName("fishing_" + _dir_name())
+	if _sprite.sprite_frames == null or not _sprite.sprite_frames.has_animation(anim):
+		anim = StringName("fishing_right" if facing.x >= 0.0 else "fishing_left")
 	if _sprite.animation != anim or not _sprite.is_playing():
 		_sprite.play(anim)
 

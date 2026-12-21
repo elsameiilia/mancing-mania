@@ -859,31 +859,36 @@ func _test_home(fails: Array[String]) -> void:
 				fails.append("HomePlayback harus punya 4 aktor, dapat %d" % pb.actors.size())
 			if pb.fishers.size() != 2 or pb.walker == null or pb.idler == null:
 				fails.append("HomePlayback harus punya 1 walker, 2 fisher, 1 idler")
-			# Semua titik & jalur walker/idler harus di darat; pelampung harus jatuh di air
+			# Semua titik & jalur walker/idler harus di darat & tidak menembus collision
+			# map (pohon/pagar/bangunan); pelampung harus jatuh di air
 			var land_points: Array = [pb.WALKER_START, pb.IDLER_HOME, pb.IDLER_SPOT]
 			var route_points: Array = [pb.WALKER_START]
+			for p in pb.WALKER_PRELUDE:
+				land_points.append(p)
+				route_points.append(p)
 			for entry in pb.WALKER_ROUTE:
 				land_points.append(entry["pos"])
 				route_points.append(entry["pos"])
 			for spot in pb.FISHER_SPOTS:
 				land_points.append(spot["pos"])
 			for p in land_points:
-				if home_bg._world.is_water_at(p):
-					fails.append("titik aktor Home di air: %s" % str(p))
+				if _home_pos_blocked(home_bg._world, p):
+					fails.append("titik aktor Home kena air/collision map: %s" % str(p))
+			var closure_index: int = 1 + pb.WALKER_PRELUDE.size()
 			for i in route_points.size():
 				var a_pt: Vector2 = route_points[i]
-				var b_pt: Vector2 = route_points[(i + 1) % route_points.size()]
+				var b_pt: Vector2 = route_points[i + 1] if i + 1 < route_points.size() else route_points[closure_index]
 				var seg_steps := int(ceil(a_pt.distance_to(b_pt) / 4.0))
 				for s in range(seg_steps + 1):
 					var sample: Vector2 = a_pt.lerp(b_pt, float(s) / maxf(float(seg_steps), 1.0))
-					if home_bg._world.is_water_at(sample):
-						fails.append("jalur walker Home lewat air: %s -> %s" % [str(a_pt), str(b_pt)])
+					if _home_pos_blocked(home_bg._world, sample):
+						fails.append("jalur walker Home menembus air/pohon/bangunan: %s -> %s" % [str(a_pt), str(b_pt)])
 						break
 			var idler_steps := int(ceil(pb.IDLER_HOME.distance_to(pb.IDLER_SPOT) / 4.0))
 			for s in range(idler_steps + 1):
 				var sample: Vector2 = pb.IDLER_HOME.lerp(pb.IDLER_SPOT, float(s) / maxf(float(idler_steps), 1.0))
-				if home_bg._world.is_water_at(sample):
-					fails.append("jalur idler Home lewat air")
+				if _home_pos_blocked(home_bg._world, sample):
+					fails.append("jalur idler Home menembus air/collision map")
 					break
 			var cast_checks: Array = []
 			for entry in pb.WALKER_ROUTE:
@@ -917,8 +922,8 @@ func _test_home(fails: Array[String]) -> void:
 					fails.append("aktor Home harus memakai animasi asli Player")
 				if actor.modulate != Color.WHITE:
 					fails.append("aktor Home harus tanpa tint (modulate putih)")
-			# Simulasi playback 75 dtk: aktivitas jalan/mancing/mondar-mandir berjalan,
-			# tanpa menyentuh state game, tanpa UI, tanpa SFX, tanpa masuk air, kamera diam.
+			# Simulasi playback 90 dtk: aktivitas jalan/mancing/mondar-mandir berjalan,
+			# tanpa menyentuh state game, tanpa UI, tanpa SFX, tanpa menembus air/pohon/bangunan, kamera diam.
 			var coins_before := GameManager.coins
 			var bag_before := str(GameManager.bag)
 			var bait_before := GameManager.active_bait
@@ -936,14 +941,14 @@ func _test_home(fails: Array[String]) -> void:
 			var seen_fisher_nibble := [false, false]
 			var seen_bobber := false
 			var seen_idler_moved := false
-			var seen_water := false
+			var seen_blocked := false
 			var seen_ui := false
 			var dt := 1.0 / 30.0
-			for step in range(int(75.0 / dt)):
+			for step in range(int(90.0 / dt)):
 				pb.advance(dt)
 				for actor in pb.actors:
-					if home_bg._world.is_water_at(actor.position):
-						seen_water = true
+					if _home_pos_blocked(home_bg._world, actor.position):
+						seen_blocked = true
 				if pb.walker.position.distance_to(walker_start) > 8.0:
 					seen_walker_moved = true
 				if pb.walker.position.distance_to(Vector2(248, 168)) < 4.0:
@@ -979,8 +984,8 @@ func _test_home(fails: Array[String]) -> void:
 				fails.append("aktor mancing Home harus menampilkan pelampung")
 			if not seen_idler_moved:
 				fails.append("idler Home harus mondar-mandir di depan toko")
-			if seen_water:
-				fails.append("aktor Home tidak boleh masuk ke air")
+			if seen_blocked:
+				fails.append("aktor Home tidak boleh masuk ke air/menembus pohon atau bangunan")
 			if seen_ui:
 				fails.append("playback Home tidak boleh menampilkan HUD/UI apa pun")
 			if home_bg._camera.position != cam_before:
@@ -1021,6 +1026,33 @@ func _test_home(fails: Array[String]) -> void:
 	SaveManager.delete_save()
 	SaveManager.has_progress = false
 	SaveManager.reset_to_new_game()
+
+## True kalau titik kena air, tile collision (Ground/Decor/Decor2), atau StaticBody2D map.
+func _home_pos_blocked(world: Node2D, pos: Vector2) -> bool:
+	if world.is_water_at(pos):
+		return true
+	for layer in world.find_children("*", "TileMapLayer", true, false):
+		var l: TileMapLayer = layer as TileMapLayer
+		var cell: Vector2i = l.local_to_map(l.to_local(pos))
+		var td: TileData = l.get_cell_tile_data(cell)
+		if td != null and td.get_collision_polygons_count(0) > 0:
+			return true
+	for body in world.find_children("*", "StaticBody2D", true, false):
+		var sb: StaticBody2D = body as StaticBody2D
+		for cs in sb.get_children():
+			if not (cs is CollisionShape2D):
+				continue
+			var c2: CollisionShape2D = cs as CollisionShape2D
+			var gpos: Vector2 = sb.global_position + c2.position
+			var shape: Shape2D = c2.shape
+			if shape is RectangleShape2D:
+				var r: RectangleShape2D = shape as RectangleShape2D
+				if Rect2(gpos - r.size * 0.5, r.size).has_point(pos):
+					return true
+			elif shape is CircleShape2D:
+				if pos.distance_to(gpos) <= (shape as CircleShape2D).radius:
+					return true
+	return false
 
 func _test_footsteps(fails: Array[String]) -> void:
 	var mon = SFX.get_node_or_null("FootstepMonitor")

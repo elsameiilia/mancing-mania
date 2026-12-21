@@ -5,9 +5,11 @@ extends Node2D
 ## Player, fisika, kamera, InteractArea, dan FishingMachine dibuang sebelum masuk
 ## tree) lalu mengatur aktivitasnya:
 ## - walker : keliling toko <-> kolam kiri <-> kolam kanan-bawah, mampir mancing.
-## - fisher : 2 pemancing diam di bibir kolam (kolam kiri & kolam kanan-bawah).
+## - fisher : 2 pemancing diam di bibir timur kolam (hadap barat, mancing ke kolam).
 ## - idler  : mondar-mandir kecil di depan toko.
-## Semua titik ada di darat (dites di smoke lewat MapMain.is_water_at).
+## Semua titik & jalur ada di darat dan TIDAK menembus collision map (air, pohon,
+## pagar, bangunan toko) — dites di smoke lewat MapMain.is_water_at + collision
+## tile Decor/Ground + StaticBody2D. Kalau map berubah, tes smoke yang menandai.
 ##
 ## Tidak menyentuh GameManager/SaveManager/UI/SFX; aktor bukan grup "player"
 ## (FootstepMonitor tidak ikut bunyi). Kamera Home tetap `HomeCamera` yang pan sendiri.
@@ -15,26 +17,37 @@ extends Node2D
 const ACTOR_SCRIPT := preload("res://Scripts/UI/HomeActor.gd")
 const PLAYER_SCENE := preload("res://Scenes/Entities/Player.tscn")
 
-## Rute walker: mulai dari posisi spawn Player di map, lalu berputar terus.
+## Rute walker: mulai dari posisi spawn Player di map, lewat prelude sekali,
+## lalu berputar terus mengikuti WALKER_ROUTE (entri terakhir nyambung ke entri 0).
 ## act: "walk" (cuma lewat), "idle" (diam `time` dtk), "fish" (mancing `casts` lemparan).
 const WALKER_START := Vector2(142, 55)
+const WALKER_PRELUDE := [
+	Vector2(152, 56),    # tile (9,3)  — masuk koridor x=9
+	Vector2(152, 248),   # tile (9,15) — turun koridor (pohon/pagar di x=10)
+	Vector2(328, 248),   # tile (20,15)
+	Vector2(328, 168),   # tile (20,10)
+]
 const WALKER_ROUTE := [
-	{"pos": Vector2(248, 168), "act": "idle", "time": 2.5},
-	{"pos": Vector2(328, 184), "act": "fish", "casts": 1, "face": Vector2.RIGHT},
-	{"pos": Vector2(136, 184), "act": "walk"},
-	{"pos": Vector2(136, 328), "act": "walk"},
+	{"pos": Vector2(248, 168), "act": "idle", "time": 2.5},                        # depan toko
+	{"pos": Vector2(328, 184), "act": "fish", "casts": 1, "face": Vector2.RIGHT},  # bibir barat kolam kiri
+	{"pos": Vector2(328, 248), "act": "walk"},
+	{"pos": Vector2(136, 248), "act": "walk"},
+	{"pos": Vector2(136, 328), "act": "walk"},                                     # jembatan x=8
 	{"pos": Vector2(728, 328), "act": "walk"},
-	{"pos": Vector2(728, 440), "act": "fish", "casts": 1, "face": Vector2.RIGHT},
+	{"pos": Vector2(728, 440), "act": "fish", "casts": 1, "face": Vector2.RIGHT},  # bibir barat kolam kanan-bawah
 	{"pos": Vector2(728, 328), "act": "walk"},
 	{"pos": Vector2(136, 328), "act": "walk"},
-	{"pos": Vector2(136, 184), "act": "walk"},
+	{"pos": Vector2(136, 248), "act": "walk"},
+	{"pos": Vector2(152, 248), "act": "walk"},
+	{"pos": Vector2(328, 248), "act": "walk"},
+	{"pos": Vector2(328, 168), "act": "walk"},
 ]
 const FISHER_SPOTS := [
-	{"pos": Vector2(328, 216), "face": Vector2.RIGHT},
-	{"pos": Vector2(728, 392), "face": Vector2.RIGHT},
+	{"pos": Vector2(552, 184), "face": Vector2.LEFT},   # bibir timur kolam kiri (tile 34,11)
+	{"pos": Vector2(1080, 440), "face": Vector2.LEFT},  # bibir timur kolam kanan-bawah (tile 67,27)
 ]
-const IDLER_HOME := Vector2(216, 152)
-const IDLER_SPOT := Vector2(200, 152)
+const IDLER_HOME := Vector2(216, 168)   # tile (13,10) depan toko
+const IDLER_SPOT := Vector2(200, 168)   # tile (12,10)
 const IDLER_IDLE_MIN := 2.5
 const IDLER_IDLE_MAX := 5.0
 
@@ -44,7 +57,9 @@ var walker
 var idler
 var fishers: Array = []
 
+var _walker_entries: Array = []
 var _walker_index := 0
+var _walker_cycle_start := 0
 var _idler_at_home := true
 var _rng := RandomNumberGenerator.new()
 var _running := false
@@ -62,6 +77,12 @@ func setup() -> void:
 		push_warning("HomePlayback: gagal menyiapkan walker")
 		return
 	_running = true
+	_walker_entries = []
+	for p in WALKER_PRELUDE:
+		_walker_entries.append({"pos": p, "act": "walk"})
+	for entry in WALKER_ROUTE:
+		_walker_entries.append(entry)
+	_walker_cycle_start = WALKER_PRELUDE.size()
 	walker.idle()
 	_walker_go_to(0)
 	for i in FISHER_SPOTS.size():
@@ -118,13 +139,13 @@ func _walker_go_to(index: int) -> void:
 	if not _running or walker == null:
 		return
 	_walker_index = index
-	var entry: Dictionary = WALKER_ROUTE[index]
+	var entry: Dictionary = _walker_entries[index]
 	walker.walk_to(entry["pos"], _walker_arrived)
 
 func _walker_arrived() -> void:
 	if not _running or walker == null:
 		return
-	var entry: Dictionary = WALKER_ROUTE[_walker_index]
+	var entry: Dictionary = _walker_entries[_walker_index]
 	match str(entry.get("act", "walk")):
 		"idle":
 			walker.idle(float(entry.get("time", 2.5)), _walker_continue)
@@ -136,7 +157,10 @@ func _walker_arrived() -> void:
 func _walker_continue() -> void:
 	if not _running or walker == null:
 		return
-	_walker_go_to((_walker_index + 1) % WALKER_ROUTE.size())
+	var next_index := _walker_index + 1
+	if next_index >= _walker_entries.size():
+		next_index = _walker_cycle_start
+	_walker_go_to(next_index)
 
 # --- idler ---
 
