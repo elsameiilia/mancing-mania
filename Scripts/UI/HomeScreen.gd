@@ -28,7 +28,7 @@ extends Node2D
 ## Tes (`tools/smoke.gd`) mematikan `build_background` / `change_scene_allowed` /
 ## `quit_allowed` supaya tidak mengubah scene global atau keluar dari proses.
 
-const GAME_SCENE := "res://Scene/Map/map_main.tscn"
+const GAME_SCENE := "res://Scenes/Map/map_main.tscn"
 const HOME_CAMERA := preload("res://Scripts/UI/HomeCamera.gd")
 const HOME_PLAYBACK := preload("res://Scripts/UI/HomePlayback.gd")
 

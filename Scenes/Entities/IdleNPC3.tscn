@@ -3,41 +3,44 @@
 [ext_resource type="Script" uid="uid://dishvq0rgatju" path="res://Scripts/World/IdleNPC1.gd" id="1_elcwm"]
 [ext_resource type="Texture2D" uid="uid://cv640oljefu0h" path="res://Assets/Sprites/Chara/NPC/NPC_12.png" id="2_elcwm"]
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_elcwm"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(0, 192, 16, 16)
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_6on8r"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(0, 64, 16, 16)
+region = Rect2(16, 192, 16, 16)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bwvng"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(16, 64, 16, 16)
+region = Rect2(32, 192, 16, 16)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yl4e8"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(32, 64, 16, 16)
+region = Rect2(48, 192, 16, 16)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_teg5b"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(48, 64, 16, 16)
+region = Rect2(64, 192, 16, 16)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bao5e"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(64, 64, 16, 16)
+region = Rect2(80, 192, 16, 16)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7283n"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(80, 64, 16, 16)
+region = Rect2(96, 192, 16, 16)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e6xkt"]
 atlas = ExtResource("2_elcwm")
-region = Rect2(96, 64, 16, 16)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_gse3g"]
-atlas = ExtResource("2_elcwm")
-region = Rect2(112, 64, 16, 16)
+region = Rect2(112, 192, 16, 16)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_f7xnd"]
 animations = [{
 "frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_elcwm")
+}, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_6on8r")
 }, {
@@ -58,9 +61,6 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_e6xkt")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_gse3g")
 }],
 "loop": 1,
 "name": &"default",

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://boidrm1yd7gyc"]
 
-[ext_resource type="Script" uid="uid://biy4eom7ldklf" path="res://Scripts/World/Magician.gd" id="1_yjpue"]
+[ext_resource type="Script" uid="uid://biy4eom7ldklf" path="res://Scripts/World/BasicNPC.gd" id="1_yjpue"]
 [ext_resource type="Texture2D" uid="uid://ber253fwcf3xm" path="res://Assets/Sprites/Chara/NPC/NPC_15.png" id="2_yjpue"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_35g8i"]
