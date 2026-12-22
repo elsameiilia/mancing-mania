@@ -292,3 +292,26 @@ Catatan perubahan terbaru (pelengkap `game_guide.md`). Format: `Revisi N — tan
 - **`tools/smoke.gd`:** asersi baru — ikon koin & jam harus 24x24, tekstur koin harus sudah di-crop 6x6 (bukan 16x16 mentah), font koin = font waktu main dan minimal 18, `DelCol` lebar minimum 26.
 - **Verifikasi:** `SMOKE PASS` (headless, exit 0) + boot headless 180 frame exit 0 tanpa ERROR; screenshot windowed 1280x720: kotak koin `847..870` (24 px, isi penuh) dan jam `846..871` di semua baris — sebelumnya koin cuma 9 px di dalam kotak; teks `1.250` / `15 mnt` / `4.200` / `1 jam 30 mnt` sama tinggi (18 px serif) dan rata kanan di x 930-931; slot kosong (`-`) tidak lagi menggeser kolom ikon.
 - **Tidak disentuh:** file teman (map/pier/jembatan, Player, HUD/GameUI/MinigameUI, GameManager, FishingMachine, MenuUI, BagUI, ShopUI, DataManager, project.godot, sprite lain, `game_guide.md`, `README.md`).
+
+## Revisi 37 - 2026-12-22 (15:40) - Dokumentasi `README.md` & `game_guide.md` disesuaikan dengan kondisi game sekarang
+
+- **Permintaan:** pemain minta dua dokumen pedoman (`README.md`, `game_guide.md`) diedit langsung supaya melaporkan kondisi game yang sebenarnya — ditulis sebagai prosa/SPESIFIKASI (bukan tambahan log revisi). Hanya dua file dokumen ini yang diubah; tidak ada kode/scene/asset yang disentuh.
+- **`README.md` (bagian yang dikoreksi):**
+  - Versi engine `Godot 4.7` → `Godot 4.8`; loop utama ditambah tahap kait (`Tanda ! Muncul -> Kait (F)`).
+  - Home: `Lanjut`/`Mulai Baru` membuka pop-up **Pilih Slot** (3 slot, nama bisa diganti, waktu terakhir, koin, waktu main, hapus + konfirmasi) — bukan lagi `Lanjut`/`Mulai Baru` langsung.
+  - Ekonomi: harga umpan `5/12/20` → **Bobber 2, Seaweed 5, Worm 10**; start kit disebut untuk slot kosong.
+  - Save: `save.json` + `[F5]`/`[F9]` diganti **3 slot** (`save_slot_1..3.json` + `profile.cfg`, autosave + flush 20 dtk + simpan saat keluar, nama slot, waktu main, migrasi `save.json`, tanpa simpan manual).
+  - Minigame: deskripsi lama "tahan 5 detik" diganti skema stamina 100% (`+15%/dtk`, turun `8 + 20 × difficulty`, menang tahan 0,5 dtk setelah kembali 100%, timer 20 dtk, ikan `60 + 200 × difficulty`, bar `64 px + bonus rod`).
+  - Tabel Kontrol: `Esc` = menu jeda/tutup UI (bukan batal mancing); tambah baris `X` batalkan mancing & `X` buang item; hapus baris `[F5]`/`[F9]`; tombol tas ditulis `Pakai [E]`/`Lepas [E]`/`Buang 1 [X]`; menu jeda tanpa tombol Simpan.
+  - Menu Home & Menu Jeda: info save, pop-up slot (rename/`[R]`, hapus lewat dialog, format `dd-mm-yyyy hh:mm`, `45 dtk`/`15 mnt`/`1 jam 30 mnt`), `HomePlayback` diorama, Bantuan 6 tab dengan demo animasi, urutan `[Esc]` baru.
+  - Smoke test: path isolasi `save_smoke_test_slot_*` + `profile_smoke_test.cfg` + `settings_smoke_test.cfg`; struktur `Scripts/UI` + tabel autoload `SaveManager`/`MenuUI`; paragraf Status ditulis ulang (harga baru, save 3 slot, Bantuan bertab, ikon placeholder).
+- **`game_guide.md` (bagian yang dikoreksi):**
+  - §2 Input: `interact` `F` menjelaskan 3 tahap (`!` → `F` 1,0–1,5 dtk → minigame); `cancel_fishing` `Esc` = tutup tas/toko atau menu jeda; tambah baris `[X]` (batal mancing / buang item, bukan action InputMap); baris `save_manual`/`load_manual` ditandai dihapus (`project.godot` 11 action).
+  - §4.A Tas: label `Buang 1 [X]` (shortcut `X`), `Pakai [E]`/`Lepas [E]`; §4.B: pembatalan pakai `X`, `Esc` = jeda, `PROGRESS_GAIN` 15%/dtk, `WIN_HOLD_TIME` 0,5 dtk, kecepatan ikan `60 + 200 × difficulty`, tinggi bar `64 + rod_bar_bonus`.
+  - §5 Unlock: `map_2` **200**, `map_3` **500**.
+  - §7.A Bait: harga `2/5/10`, konsumsi dicatat `X` saat `CAST_IDLE` tidak memotong umpan; §7.B Pancingan: `rod_pro` **150 koin**, `+20 px`; §7.C: start kit/save 3 slot/harga baru.
+  - §7.D ditulis ulang jadi **Save/Load 3 Slot**: file slot + `profile.cfg`, field baru (`saved_at`, `slot_name`, `play_seconds`), kapan ditulis/dibaca, migrasi `save.json` sekali, file rusak → `Save rusak` + `.bak`, validasi, hapus/nama slot, definisi waktu main, daftar API `SaveManager`, isolasi tes.
+  - §7.E Menu: isi menu tanpa `Simpan [F5]`, urutan `[Esc]` baru, baris `[X]` batal mancing, Bantuan 6 tab (Dasar/Tas & Umpan/Toko/Tutorial Mancing/Loket/Kontrol); §7.F ditulis ulang jadi **Home Screen & Slot Picker** (info save, pop-up 3 slot, baris slot & rename, hapus + konfirmasi, navigasi, background + `HomePlayback`, hapus referensi `has_progress` yang sudah tidak ada).
+  - §9 Placeholder: `AtlasTexture_coin` region `(5,5,6,6)`, main scene `HomeScreen.tscn`, tambah baris placeholder ikon jam/tong sampah (`PlaceholderIcon.gd`) & gaya pop-up slot; bagian "Struktur yang sudah jadi": 11 action + `[X]` non-action, main scene Home.
+  - §11 Changelog diberi catatan **Arsip** (Revisi 1–16/17 historis; kondisi sekarang ada di §1–10; log lengkap Revisi 17–36 di `update_ime.md`).
+- **Verifikasi:** grep `README.md` & `game_guide.md` — tidak ada sisa klaim aktif `save.json`/`F5`/`F9`/`has_progress`/harga lama/`Esc` batal mancing di bagian spesifikasi (sisa hanya di catatan arsip/sejarah); `D:\Godot_v4.8-stable_win64.exe --headless --audio-driver WASAPI --path . --quit-after 900 res://tools/smoke.tscn` → `SMOKE PASS`; commit/push di tangan pemain.

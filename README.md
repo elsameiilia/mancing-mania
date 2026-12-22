@@ -1,28 +1,28 @@
 # Mancing Mania
 
-2D top-down cozy fishing & progression RPG. Dibuat dengan **Godot 4.7** (GDScript, Forward Plus).
+2D top-down cozy fishing & progression RPG. Dibuat dengan **Godot 4.8** (GDScript, Forward Plus).
 
 ## Tentang Game
 
 Game memancing santai bergaya Stardew Valley. Loop utama:
 
 ```
-Lempar Pancingan (F) -> Tunggu 2-3 Detik -> Minigame Memancing ->
+Lempar Pancingan (F) -> Tunggu 2-3 Detik -> Tanda ! Muncul -> Kait (F) -> Minigame ->
 Simpan di Tas 15 Slot -> Jual di Toko untuk Koin -> Beli Umpan / Upgrade Alat / Buka Area Baru
 ```
 
 Peta utama (`Scene/Map/map_main.tscn`) berisi 3 area mancing (Blater River, Mas Edi Blater Fishing Pond, Blater Sea), satu bangunan toko, dan loket unlock untuk area berbayar. Area berbayar dibuka lewat loket (`UnlockBooth`) di map, bukan di toko.
 
-Game dibuka lewat **Home** (`Scenes/UI/HomeScreen.tscn`, main scene): judul + tombol **Lanjut / Mulai Baru / Pengaturan / Bantuan / Keluar** di atas background peta yang bergerak pelan otomatis. `Lanjut` masuk ke peta tanpa reset; `Mulai Baru` menghapus save setelah konfirmasi.
+Game dibuka lewat **Home** (`Scenes/UI/HomeScreen.tscn`, main scene): judul + info save + tombol **Lanjut / Mulai Baru / Pengaturan / Bantuan / Keluar** di atas background peta yang bergerak pelan otomatis. `Lanjut` dan `Mulai Baru` sama-sama membuka pop-up **Pilih Slot** berisi 3 slot save (nama bisa diganti, ada waktu terakhir dimainkan, koin, total waktu main, dan tombol hapus + konfirmasi): `Lanjut` memuat slot terpilih, `Mulai Baru` menimpa slot terpilih setelah konfirmasi (slot kosong langsung mulai).
 
 ## Ekonomi & Start Kit
 
-- **Mulai baru:** 50 koin + 10 Bobber di tas, `rod_basic` otomatis aktif (pancingan tidak perlu equip — rod terbaik yang dimiliki langsung dipakai). Umpan opsional: pasang lewat tas (`B` → `[E]` pada slot umpan, klik baris umpan di kiri, atau tombol `Pakai`).
-- **Harga umpan:** Bobber 5, Seaweed 12, Worm 20 koin (1 umpan = 1 lemparan). Efeknya menurunkan peluang Can dan menaikkan peluang Rare/Super Rare.
+- **Mulai baru (slot kosong):** 50 koin + 10 Bobber di tas, `rod_basic` otomatis aktif (pancingan tidak perlu equip — rod terbaik yang dimiliki langsung dipakai). Umpan opsional: pasang lewat tas (`B` → `[E]` pada slot umpan, klik baris umpan di kiri, atau tombol `Pakai [E]`).
+- **Harga umpan:** Bobber 2, Seaweed 5, Worm 10 koin (1 umpan = 1 lemparan). Efeknya menurunkan peluang Can dan menaikkan peluang Rare/Super Rare.
 - **Peluang Map 1 tanpa umpan:** Can ~39%, Common ~36%, Uncommon ~14%, Rare ~7%, Super Rare ~3.6%, Legendary ~0.0007%. Pakai Worm: Can turun ke ~4.5%.
-- **Save otomatis** — koin, isi tas, umpan aktif, dan unlock peta tersimpan di `user://save.json` lewat autoload `SaveManager` (Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\save.json`). Autosave tiap perubahan state, plus `[F5]` simpan manual / `[F9]` muat; save juga ditulis saat game ditutup. Posisi pemain tidak disimpan (mulai dari spawn). File rusak dibackup ke `save.json.bak` lalu mulai dari start kit.
+- **Save 3 slot:** tiap slot punya file sendiri, `user://save_slot_1.json` .. `save_slot_3.json`, plus `user://profile.cfg` yang mengingat slot terakhir (Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\`). Yang disimpan: koin, isi tas, umpan aktif, unlock peta, nama slot, dan total waktu main; posisi pemain tidak disimpan (mulai dari spawn). Save ditulis otomatis tiap state berubah, tiap 20 detik selama bermain (supaya waktu main tidak hilang kalau game ditutup paksa), dan saat keluar. Save lama `save.json` dimigrasikan sekali ke slot 1. File rusak dicadangkan ke `<file>.bak` dan slotnya ditandai “Save rusak” (bisa ditimpa lewat `Mulai Baru`). Tidak ada tombol simpan manual — `[F5]`/`[F9]` sudah dihapus.
 - **Tas 15 slot (grid 5×3):** ikan stack maks 10 per slot, umpan maks 99 per slot, pancingan 1 unit per slot. HUD koin pakai ikon `coin.png`.
-- **Minigame:** tahan ikan di dalam bar hijau total **5 detik** untuk langsung menang; bar kiri adalah penanda waktu keseluruhan (20 detik). Ikan bergerak liar seperti versi awal, hanya kecepatan turunnya yang diperlambat (0,5×); bar hijau tetap kalem.
+- **Minigame:** bar stamina mulai **100%**; ikan di dalam bar hijau memulihkan stamina (+15%/dtk), di luar bar stamina turun (`8 + 20 × difficulty` %/dtk). Menang kalau stamina sempat turun lalu kembali 100% dan ditahan **0,5 detik**; kalah kalau stamina habis atau waktu **20 detik** habis. Ikan bergerak `60 + 200 × difficulty` px/s dengan target acak tiap `rand(0.3–0.9) / (0.5 + difficulty)` detik, hanya gerak turunnya yang diperlambat (0,5×). Bar hijau tingginya 64 px + bonus pancingan (Pancingan Pro +20 px).
 - **Ringkasan umpan di tas:** di bawah koin langsung ada daftar umpan yang dimiliki (ikon + nama xN; aktif = border emas + `(aktif)`) — klik baris umpan atau tekan `[E]` pada slot umpan untuk pasang/lepas. Hanya umpan yang punya logika pasang/lepas; ikan & pancingan tidak.
 - **Toko (2 tab gaya Hogwarts Legacy):** tab **Beli `[Q]`** (umpan + pancingan) dan **Jual `[R]`** (ikan di tas). Tiap tab punya list scroll + panel detail di kanan; hover baris = preview, `[↑↓]` pilih baris, atur jumlah dengan stepper `[-] N [+]` + tombol `Maks`, lalu `[Enter]` / tombol `Beli`-`Jual` (klik baris hanya memilih). Koin kurang/tas penuh → tombol nonaktif. Dialog keeper default `"welcomeeee!!"`, berubah saat beli/jual lalu balik default setelah 3,5 detik; pindah tab tidak mengubah dialog.
 
@@ -31,41 +31,43 @@ Game dibuka lewat **Home** (`Scenes/UI/HomeScreen.tscn`, main scene): judul + to
 | Aksi | Tombol | Fungsi |
 | :--- | :--- | :--- |
 | Bergerak | `W` `A` `S` `D` / Arrow Keys | Pergerakan 4 arah (nonaktif saat memancing atau UI terbuka) |
-| Interaksi | `F` | Lempar pancingan (di zona mancing), buka toko/loket (minigame muncul otomatis setelah lempar); saat toko terbuka = tutup toko |
-| Batal Mancing | `Esc` | Batalkan lemparan / menunggu / minigame (umpan hanya terpakai saat minigame mulai); saat tas atau toko terbuka = tutup UI; saat senggang = buka/tutup menu jeda; di Home = tutup panel Pengaturan/Bantuan |
+| Interaksi | `F` | Lempar pancingan (di zona mancing), buka toko/loket; saat toko terbuka = tutup toko. Setelah lempar: tunggu 2–3 detik, tanda `!` muncul, lalu tekan `F` dalam 1,0–1,5 detik untuk mengait ikan dan memulai minigame |
+| Batalkan Mancing | `X` | Batalkan lemparan / menunggu / minigame (umpan hanya terpakai saat minigame mulai) dengan SFX `escape`; saat tas terbuka, `X` = buang 1 item |
+| Menu Jeda / Tutup UI | `Esc` | Saat mancing atau minigame = buka menu jeda; saat tas/toko terbuka = tutup UI; saat senggang = buka/tutup menu jeda; di Home = tutup panel Pengaturan/Bantuan atau pop-up slot. Isi menu: Lanjut, Pengaturan, Bantuan, Kembali ke Home, Keluar Game (save otomatis) |
 | Buka Tas | `B` | Buka/tutup UI tas: profil (portrait, koin, daftar umpan, slot) di kiri + grid 5×3 15 slot + detail item di kanan (diblok saat memancing) |
 | Pilih Item | Panah / `WASD` / Klik | Pindah pilihan slot di tas saat tas terbuka |
-| Pakai/Lepas Umpan | `[E]` / klik baris umpan / tombol `Pakai`-`Lepas` | Hanya umpan yang punya logika pasang/lepas (boleh kosong); pancingan otomatis |
+| Pakai/Lepas Umpan | `[E]` / klik baris umpan / tombol `Pakai [E]`-`Lepas [E]` | Hanya umpan yang punya logika pasang/lepas (boleh kosong); pancingan otomatis |
 | Tab Toko | `[Q]` Beli / `[R]` Jual | Pindah tab Beli/Jual saat toko terbuka |
 | Pilih Item Toko | `[↑↓]` / `W` `S` / hover-klik | Pindah baris terpilih di list toko (list ikut scroll) |
 | Aksi Toko | `[Enter]` / tombol `Beli`-`Jual` | Beli/Jual sesuai jumlah stepper `[-] N [+]` + `Maks` |
-| Buang Item | Klik `Buang 1` | Hapus 1 unit item terpilih di strip detail tas (mis. Can yang harga jualnya 0) |
+| Buang Item | `X` / klik `Buang 1 [X]` | Hapus 1 unit item terpilih di strip detail tas (mis. Can yang harga jualnya 0) |
 | Tarik Kail | `F` / `Space` / Klik Kiri | Tahan bar hijau saat minigame memancing |
 | Zoom Kamera | Scroll / `-` `=` | Zoom out/in kamera (default 2x, rentang 1.5x-3x) |
-| Simpan / Muat | `[F5]` / `[F9]` | Simpan manual / muat save (autosave tetap jalan sendiri). `[F9]` ditolak saat memancing atau tas/toko/minigame terbuka |
-| Menu Jeda | `[Esc]` | Saat senggang: buka/tutup menu jeda (game ter-pause, BGM tetap jalan) — Lanjut, Pengaturan, Bantuan, Simpan, Kembali ke Home, Keluar Game |
 
 ## Menu Home
 
-- Game start di **Home** (`Scenes/UI/HomeScreen.tscn`): judul + info progress + tombol **Lanjut**, **Mulai Baru**, **Pengaturan**, **Bantuan**, **Keluar**.
-- **Background hidup:** `map_main.tscn` di-instance sebagai dekorasi (node `Player` dibuang sebelum masuk tree), lalu `HomeCamera` menyusuri peta bolak-balik otomatis (zoom 2×, pelan). Map, player, dan logic tidak diubah.
-- **Lanjut** nonaktif kalau belum ada progress (`SaveManager.has_progress`); **Mulai Baru** minta konfirmasi dulu, baru hapus save + reset start kit + masuk peta. **Keluar** menyimpan dulu.
+- Game start di **Home** (`Scenes/UI/HomeScreen.tscn`): judul + baris info save + tombol **Lanjut**, **Mulai Baru**, **Pengaturan**, **Bantuan**, **Keluar**.
+- **Info save** menampilkan slot terakhir yang dipakai (`Nama slot · N koin · terakhir dd-mm-yyyy hh:mm`), atau `Belum ada save — pilih Mulai Baru`.
+- **Pop-up Pilih Slot:** `Lanjut` dan `Mulai Baru` membuka pop-up berisi 3 baris slot. Tiap baris: nomor, ikon pancing, nama slot, `Terakhir kali akses: dd-mm-yyyy hh:mm`, ikon koin + jumlah koin, ikon jam + total waktu main (`45 dtk` / `15 mnt` / `1 jam 30 mnt`), dan tombol hapus 26×26 di pojok kanan atas yang hanya muncul kalau file slot ada. Nama slot bisa diganti lewat klik nama atau `[R]` (Enter/blur simpan, `[Esc]` batal, kosong = `Slot N`, maks 16 karakter). Navigasi panah/`WASD`, `[Enter]` pilih, `[Esc]` batal.
+- **Lanjut** memuat slot terpilih; slot kosong/rusak tidak bisa dipilih (baris diredupkan). **Mulai Baru** membuka pop-up yang sama: slot kosong langsung mulai, slot berisi/rusak minta konfirmasi timpa dulu.
+- **Hapus slot** minta konfirmasi dan hanya menghapus file slot itu (`.json`, `.bak`, `.tmp`); slot lain tidak tersentuh. **Keluar** menyimpan dulu.
+- **Background hidup:** `map_main.tscn` di-instance sebagai dekorasi (node `Player` dibuang sebelum masuk tree), `HomeCamera` menyusuri peta bolak-balik otomatis (zoom 2×, pelan), plus aktor dekorasi (`HomePlayback`) yang berjalan dan memancing di tepi kolam. Map, player, dan logic tidak diubah.
 - **Pengaturan/Bantuan** dari Home memakai panel yang sama dengan menu jeda; `[Esc]` menutup panel (tidak membuka menu jeda). HUD disembunyikan selama di Home dan dipulihkan saat masuk peta.
 - Menu jeda punya tombol **Kembali ke Home** (menyimpan dulu).
 
 ## Menu Jeda & Pengaturan
 
-- **Menu jeda (`[Esc]`)** dikelola autoload `MenuUI` (UI dibuat dari kode, tanpa menyentuh HUD/`GameUI`/map/`Player`/logic). Isinya: **Lanjut**, **Pengaturan**, **Bantuan**, **Simpan `[F5]`**, **Kembali ke Home**, **Keluar Game**. `[Esc]` kedua (atau `Lanjut`) menutup menu dan lanjut bermain.
-- Urutan `[Esc]` lama tidak diubah: saat memancing `Esc` membatalkan mancing, saat tas/toko terbuka `Esc` menutupnya, saat minigame terbuka menu tidak bisa dibuka.
+- **Menu jeda (`[Esc]`)** dikelola autoload `MenuUI` (UI dibuat dari kode, tanpa menyentuh HUD/`GameUI`/map/`Player`/logic). Isinya: **Lanjut**, **Pengaturan**, **Bantuan**, **Kembali ke Home**, **Keluar Game**. Tidak ada tombol simpan manual — save berjalan otomatis dan `Kembali ke Home`/`Keluar Game` menyimpan dulu. `[Esc]` kedua (atau `Lanjut`) menutup menu dan lanjut bermain.
+- **Urutan `[Esc]`:** saat tas/toko terbuka `Esc` menutupnya; saat mancing, minigame, atau senggang `Esc` membuka menu jeda (game ter-pause). Mancing dibatalkan dengan `[X]`, bukan `Esc`.
 - **Pengaturan:** slider Volume **Musik** dan **SFX** (0–100, langsung terasa) + toggle layar penuh. Master sengaja tidak ditampilkan supaya volume tidak turun dua kali. Semua otomatis tersimpan di `user://settings.cfg` (default: Musik 85%, SFX 90%, windowed; Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\settings.cfg`).
-- **Bantuan:** daftar kontrol `[...]` + 4 langkah mancing/minigame.
+- **Bantuan:** 6 tab — **Dasar**, **Tas & Umpan**, **Toko**, **Tutorial Mancing**, **Loket**, **Kontrol**. Lima tab pertama berisi demo animasi langkah per langkah (pemain, kolam, tas, toko, loket), tab **Kontrol** berisi daftar tombol `[...]`.
 - **Audio bus:** `Master` → `Music` (BGM) dan `SFX` (one-shot, VO toko, langkah kaki), dibuat otomatis oleh `SettingsManager` saat game mulai; slider Pengaturan mengatur bus Musik/SFX (Master tetap 0 dB).
 
 ## Cara Menjalankan
 
-1. Install [Godot 4.7](https://godotengine.org/) (tidak perlu build, cukup binary).
+1. Install [Godot 4.8](https://godotengine.org/) (tidak perlu build, cukup binary).
 2. Buka Godot -> **Import** -> pilih `project.godot` di folder ini.
-3. Tekan **F5** (Run Project).
+3. Tekan **Run Project** (F5 di editor Godot).
 
 ### Smoke test & validasi map (headless)
 
@@ -74,7 +76,7 @@ godot --headless --path . res://tools/smoke.tscn
 godot --headless --path . res://tools/validate_map.tscn
 ```
 
-- `smoke.tscn` harus mencetak `SMOKE PASS`. Run headless otomatis memakai `user://save_smoke_test.json` + `user://settings_smoke_test.cfg` (autosave mati, window tidak disentuh) dan membersihkannya di akhir, jadi `save.json` / `settings.cfg` milik pemain tidak pernah tersentuh.
+- `smoke.tscn` harus mencetak `SMOKE PASS`. Run headless otomatis memakai slot tes `user://save_smoke_test_slot_1..3.json` + `user://profile_smoke_test.cfg` + `user://settings_smoke_test.cfg` (autosave mati, window tidak disentuh) dan membersihkannya di akhir, jadi save slot asli / `profile.cfg` / `settings.cfg` milik pemain tidak pernah tersentuh.
 - `validate_map.tscn` harus mencetak `MAP VALID` (cek 3 FishingZone + `map_id`, loket, toko, collision air, tepi daratan, non-overlap zona, spawn player).
 
 ## Struktur Proyek
@@ -91,7 +93,7 @@ res://
     Audio/            # FootstepMonitor (SFX langkah, tanpa menyentuh Player)
     Fishing/          # FishingMachine (state machine memancing)
     Player/           # Player, CameraZoom
-    UI/               # HUD, GameUI, BagUI, ShopUI, MinigameUI, CatchPopup, MenuUI, HomeScreen, HomeCamera
+    UI/               # HUD, GameUI, BagUI, ShopUI, MinigameUI, CatchPopup, MenuUI, HomeScreen, HomeCamera, HomePlayback, PlaceholderIcon, demo tutorial (Basics/Bag/Shop/Fishing/Unlock + TutorialDemoBase)
     World/            # MapMain, FishingZone, ShopZone, UnlockBooth
   tools/              # smoke, validate_map, build_map (jangan dijalankan ulang)
 ```
@@ -104,14 +106,14 @@ res://
 | `DataManager` | Data ikan, umpan, pancingan, peta, loot table |
 | `GameManager` | State global game (koin, tas, umpan aktif, unlock map) |
 | `SettingsManager` | Volume bus `Music`/`SFX` + fullscreen di `user://settings.cfg`; membuat bus `Music` & `SFX` saat runtime; Master tetap 0 dB (tidak diekspos) |
-| `SaveManager` | Simpan/muat state `GameManager` ke `user://save.json`: autosave per frame, `[F5]`/`[F9]`, simpan saat keluar, validasi + backup `.bak` kalau rusak; `has_progress` untuk tombol `Lanjut` di Home |
+| `SaveManager` | Simpan/muat state `GameManager` ke 3 slot (`user://save_slot_1..3.json` + `user://profile.cfg`): autosave, simpan saat keluar, total waktu main, nama slot, hapus/rename slot, migrasi `save.json` lama, validasi + backup `.bak` kalau rusak; `slot_summary()` untuk pop-up slot di Home |
 | `SFX` | Audio manager: `SFX.play("key")` (tabel `TRACKS`), BGM overlay `bgm_overlay()` / `clear_bgm_overlay()` — file di `Assets/Audios/`, belum ada = silent; BGM di bus `Music`, SFX/VO/langkah di bus `SFX` |
 | `GameUI` | UI layer overlay |
-| `MenuUI` | Menu jeda `[Esc]` (+ `Kembali ke Home`) + panel Pengaturan & Bantuan (CanvasLayer, tetap jalan saat tree di-pause); `home_mode` mematikan buka-menu di Home |
+| `MenuUI` | Menu jeda `[Esc]` (+ `Kembali ke Home`) + panel Pengaturan & Bantuan bertab dengan demo animasi (CanvasLayer, tetap jalan saat tree di-pause); `[X]` membatalkan mancing; `home_mode` mematikan buka-menu di Home |
 
 ## Status
 
-Fitur inti sudah jalan: gerakan, 3 area mancing + loket unlock, lempar pancing (SFX `cast` → `splash` → `bite` → `reel`) lalu minigame, minigame, tas 15 slot, HUD 2 slot (pancingan otomatis + umpan aktif opsional), toko (2 tab Beli/Jual + list scroll + panel detail + stepper jumlah + dialog reaktif + VO), UI tas gaya Stardew (profil kiri + grid 5×3 + detail item + Buang 1), HUD koin berikon, ekonomi koin + start kit (50 koin, 10 Bobber), unlock area berbayar, **save/load** (autoload `SaveManager`: `user://save.json`, autosave + `[F5]`/`[F9]` + simpan saat keluar; `coins`/`bag`/`active_bait`/`unlocked_maps`, tanpa posisi pemain; `GameManager.gd`/`GameUI.gd`/logic mancing/map/HUD tidak diubah), dan **audio**: 9 SFX (`cast`, `splash`, `bite`, `reel`, `catch`, `catch_junk`, `escape`, `ui`, `coin`), langkah kaki (`step` — `sfx_walk.wav` lewat `FootstepMonitor`, ngikut frame tapakan sprite tanpa menyentuh `Player.gd`/`Player.tscn`), VO toko (`shop_welcome`/`shop_buy`/`shop_sell`/`shop_comeback`), BGM world (`bgm_world.ogg`, 125 dtk, loop penuh termasuk saat di toko) + overlay BGM minigame (`bgm_fishing_memento`), serta **menu jeda `[Esc]`** dengan panel **Pengaturan** (volume Musik/SFX + fullscreen, bus `Music`/`SFX`, tersimpan di `user://settings.cfg`; Master tidak diekspos) dan **Bantuan**, dan **Home** (main scene: judul + Lanjut/Mulai Baru/Pengaturan/Bantuan/Keluar di atas background peta auto-pan, tanpa mengubah map/player/logic). Belum ada: BGM toko terpisah (opsional), font pixel custom, dan penyempurnaan HUD/art final.
+Fitur inti sudah jalan: gerakan, 3 area mancing + loket unlock (Map 2 200 koin, Map 3 500 koin), lempar pancing (SFX `cast` → `splash` → `bite` → `reel`) dengan alur 3 tahap (tanda `!` → tekan `F` → minigame), minigame stamina 100% + timer 20 detik, tas 15 slot, HUD 2 slot (pancingan otomatis + umpan aktif opsional), toko (2 tab Beli/Jual + list scroll + panel detail + stepper jumlah + dialog reaktif + VO), UI tas gaya Stardew (profil kiri + grid 5×3 + detail item + `Buang 1 [X]`), HUD koin berikon, ekonomi koin + start kit (50 koin, 10 Bobber; umpan Bobber 2 / Seaweed 5 / Worm 10, `rod_pro` 150), unlock area berbayar, **save 3 slot** (`save_slot_1..3.json` + `profile.cfg`, autosave + simpan saat keluar, nama slot, total waktu main, hapus slot, migrasi `save.json`; tanpa tombol simpan manual), dan **audio**: 9 SFX (`cast`, `splash`, `bite`, `reel`, `catch`, `catch_junk`, `escape`, `ui`, `coin`), langkah kaki (`step` — `sfx_walk.wav` lewat `FootstepMonitor`, ngikut frame tapakan sprite tanpa menyentuh `Player.gd`/`Player.tscn`), VO toko (`shop_welcome`/`shop_buy`/`shop_sell`/`shop_comeback`), BGM world (`bgm_world.ogg`, 125 dtk, loop penuh termasuk saat di toko) + overlay BGM minigame (`bgm_fishing_memento`), serta **menu jeda `[Esc]`** dengan panel **Pengaturan** (volume Musik/SFX + fullscreen, bus `Music`/`SFX`, tersimpan di `user://settings.cfg`; Master tidak diekspos) dan **Bantuan bertab** (Dasar, Tas & Umpan, Toko, Tutorial Mancing, Loket, Kontrol — demo animasi), dan **Home** (main scene: judul + info slot + Lanjut/Mulai Baru dengan pop-up pilih 3 slot + Pengaturan/Bantuan/Keluar, background peta auto-pan + diorama pemain, tanpa mengubah map/player/logic). Belum ada: BGM toko terpisah (opsional), font pixel custom, ikon jam/tong sampah final (masih digambar kode), dan penyempurnaan art final.
 
 ### Audio (`Assets/Audios/`)
 

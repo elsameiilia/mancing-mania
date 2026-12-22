@@ -15,15 +15,16 @@ AI Agent must configure and use the following exact input actions:
 | Action Name | Keybindings | Context / Behavior |
 | :--- | :--- | :--- |
 | `move_up`, `move_down`, `move_left`, `move_right` | `W`, `S`, `A`, `D` or `Arrow Keys` | 4-directional top-down movement (disabled while fishing minigame or UI menus are open). Saat **tas terbuka**, tombol yang sama dipakai untuk memindahkan pilihan item di grid (panah/WASD). |
-| `interact` | `F` | Context-sensitive toggle trigger: starts casting/fishing when inside a water `Area2D` zone, or opens Shop/Unlock UI when inside a Shop/Booth `Area2D`. Minigame muncul otomatis setelah cast (tanpa tekan `F` lagi). |
+| `interact` | `F` | Context-sensitive toggle trigger: melempar pancing saat berdiri di `FishingZone`, atau membuka Shop/Unlock saat di zona toko/loket. Setelah lempar: tunggu 2–3 detik → tanda `!` → tekan `F` dalam 1,0–1,5 detik untuk mengait ikan; minigame lalu terbuka otomatis. |
 | `toggle_bag` | `B` | Opens or closes the 15-slot Bag (Inventory) UI overlay. |
 | `equip_toggle` | `E` | Saat **Tas terbuka**: pasang/lepas umpan di slot terpilih (`BagUI.toggle_selected_bait`). Ikan & pancingan diabaikan — pancingan otomatis aktif. |
 | `minigame_reel` | `F`, `Space`, or `Left Click` | Holds the green catch bar up during the Stage 3 fishing minigame. |
-| `cancel_fishing` | `Esc` | Membatalkan mancing di state mana pun (CAST_IDLE / STRIKE_MINIGAME). Batal sebelum tahap Strike **tidak** memotong umpan; batal saat minigame menutup UI minigame dan umpan yang sudah terpakai tetap terpakai. Saat tidak mancing: menutup Tas atau Toko yang sedang terbuka. Saat benar-benar senggang: membuka/menutup **menu jeda** (`MenuUI`, Revisi 15) — lihat §7.E. Di Home: hanya menutup panel Pengaturan/Bantuan, tidak membuka menu jeda. |
+| `cancel_fishing` | `Esc` | Saat Tas/Toko terbuka: menutupnya. Saat mancing, minigame, atau senggang: membuka/menutup **menu jeda** (`MenuUI`, §7.E) — `Esc` **tidak** membatalkan mancing. Di Home: menutup panel Pengaturan/Bantuan atau pop-up pilih slot; tidak membuka menu jeda (`MenuUI.home_mode`). |
+| `[X]` (bukan action InputMap) | `X` | Mancing/minigame aktif: batalkan mancing (`MenuUI._try_cancel_fishing`, SFX `escape`; batal sebelum tahap Strike tidak memotong umpan, batal saat minigame tetap memakai umpan yang sudah terpakai). Tas terbuka: buang 1 item terpilih (`BagUI.DISCARD_KEY`, tombol `Buang 1 [X]`). Toko terbuka: tidak dipakai. |
 | `shop_tab_buy` / `shop_tab_sell` | `Q` / `R` | Saat **Toko terbuka**: pindah tab Beli (`Q`) / Jual (`R`). |
 | `shop_action` | `Enter` / `KP Enter` | Saat **Toko terbuka**: jalankan aksi `Beli`/`Jual` sesuai stepper (diabaikan kalau tombol aksi disabled). |
 | `zoom_in` / `zoom_out` | Scroll mouse / `=` `-` | Zoom kamera (default 2.0×, rentang 1.5×–3.0×). |
-| `save_manual` / `load_manual` | `F5` / `F9` | Simpan / muat progress (`SaveManager`). `[F9]` ditolak (muncul toast) saat sedang mancing atau ada UI tas/toko/minigame terbuka. Autosave tetap jalan sendiri, jadi `[F5]` hanya untuk memaksa simpan. |
+| — (dihapus) | `F5` / `F9` | Simpan manual `[F5]` / muat `[F9]` sudah dihapus: tidak ada action `save_manual`/`load_manual` di `project.godot` dan tidak ada tombol Simpan di menu jeda. Save berjalan otomatis (slot dipilih di Home, §7.D/§7.F). ProjectSettings sekarang berisi **11 action**. |
 
 ---
 
@@ -60,8 +61,8 @@ res://
   * **Full Bag Handling:** If `bag.size() >= 15` and a newly caught item does not match any existing `item_id` with stack room, prevent fishing (or discard overflow) and notify the player that the bag is full.
 * **Bag UI Layout (Revisi 8 — gaya Stardew, panel 640×404 di tengah):**
   * **Kiri (kartu profil 168×350):** portrait pemain (`Assets/Sprites/Chara/Walk front (1).png`), nama "Pemancing", **ikon `coin.png` 48×48 di x=14** + total koin **font 20** di kanan ikon (tanpa label `Kekayaan`), lalu **ringkasan umpan yang dimiliki** langsung di bawahnya — tiap jenis umpan yang ada di tas jadi satu baris (ikon + `Nama xN`; baris aktif berborder emas + `(aktif)`) di **x=14 (rata kiri dengan ikon koin)** dan **bisa diklik untuk pasang/lepas**; terakhir `Slot: N / 15`. Tanpa judul bagian; pancingan tidak ditampilkan di profil (tetap di grid).
-  * **Kanan:** header `ISI TAS`, grid 5×3 slot **72×72** (ikon 44×44 nearest, border warna rarity, badge `xN` kanan-bawah, badge emas **`E`** hanya di slot umpan aktif), lalu **strip detail** item terpilih (nama, rarity/harga jual atau efek umpan, hint `[E] pasang / lepas` untuk umpan) + tombol **`Buang 1`** (menghapus 1 unit item terpilih; dipakai untuk membuang `Can` yang harga jualnya 0) + tombol **`Pakai`/`Lepas`** (hanya umpan). Ikan & pancingan tidak punya logika equip (pancingan cuma info `Bar +N px` + catatan aktif otomatis).
-  * **Navigasi pilihan:** klik slot, atau tombol panah / WASD saat tas terbuka (`BagUI.move_selection`); pilihan tidak bisa keluar dari item yang ada. `E` = pasang/lepas umpan slot terpilih. `Esc` menutup tas.
+  * **Kanan:** header `ISI TAS`, grid 5×3 slot **72×72** (ikon 44×44 nearest, border warna rarity, badge `xN` kanan-bawah, badge emas **`E`** hanya di slot umpan aktif), lalu **strip detail** item terpilih (nama, rarity/harga jual atau efek umpan, hint `[E] pasang / lepas` untuk umpan) + tombol **`Buang 1 [X]`** (shortcut `X`; menghapus 1 unit item terpilih, dipakai untuk membuang `Can` yang harga jualnya 0) + tombol **`Pakai [E]` / `Lepas [E]`** (hanya umpan). Ikan & pancingan tidak punya logika equip (pancingan cuma info `Bar +N px` + catatan aktif otomatis).
+  * **Navigasi pilihan:** klik slot, atau tombol panah / WASD saat tas terbuka (`BagUI.move_selection`); pilihan tidak bisa keluar dari item yang ada. `E` = pasang/lepas umpan slot terpilih. `X` = buang 1 item terpilih. `Esc` menutup tas.
 * **HUD Koin (Revisi 17):** pill rounded di **kanan-atas** berisi ikon `coin.png` 22×22 + angka koin (pulse saat koin berubah). Bisa diklik untuk buka/tutup tas (`GameUI.toggle_bag()`; diabaikan saat mancing/toko/minigame buka).
 * **Tombol Menu (Revisi 17):** tombol `≡` (3 bar, dibuat dari `ColorRect`) di **kiri-atas** → `MenuUI.open()`, sama dengan `[Esc]` saat senggang.
 * **Active Equipment / Held Slots (HUD) — Revisi 6 (otomatis), ikon sejak Revisi 17:**
@@ -71,29 +72,29 @@ res://
   * Selain umpan, **tidak ada** logika equip: ikan tidak bisa dipakai, pancingan tidak dipilih manual.
 
 ### B. Fishing Mechanics (3-Stage Bite + Timed Minigame)
-Requires a Fishing Rod and an unlocked map (`GameManager.is_map_unlocked(map_id)`). Mancing **hanya** bisa dimulai saat berdiri di dalam `FishingZone` (Area2D) dan menekan `F` (`interact`). Selama mancing aktif, gerakan Player terkunci, tas (`B`) diblok, dan `Esc` (`cancel_fishing`) membatalkan mancing. Setelah `F` ditekan, jalankan state machine berikut:
+Requires a Fishing Rod and an unlocked map (`GameManager.is_map_unlocked(map_id)`). Mancing **hanya** bisa dimulai saat berdiri di dalam `FishingZone` (Area2D) dan menekan `F` (`interact`). Selama mancing aktif, gerakan Player terkunci, tas (`B`) diblok, dan `[X]` membatalkan mancing (SFX `escape`); `Esc` membuka menu jeda (game ter-pause). Setelah `F` ditekan, jalankan state machine berikut:
 1. **Stage 1: Cast / Menunggu (`CAST_IDLE`)**
    * Bobber floats in the water. Tunggu timer acak **2.0-3.0 detik** (`CAST_WAIT_MIN` / `CAST_WAIT_MAX`).
 	* SFX `cast` saat lempar, lalu `splash` ±0,6 detik kemudian (bobber mendarat).
 	* Tekan `F` saat menunggu hanya memunculkan notifikasi "Tunggu ikannya menggigit...".
-	* `Esc` saat menunggu membatalkan mancing **tanpa** memotong umpan.
+	* `[X]` saat menunggu membatalkan mancing **tanpa** memotong umpan.
 2. **Stage 2: Nibble / Warning (`NIBBLE_WARNING`)**
 	* Setelah timer habis, tanda `!` muncul di atas bobber dan SFX `bite` diputar.
 	* Pemain punya waktu acak **1.0-1.5 detik** (`NIBBLE_MIN` / `NIBBLE_MAX`) untuk menekan `F`.
 	* Tekan `F` dalam jendela ini untuk mengait ikan dan masuk Stage 3. Gagal menekan sampai timer habis = ikan lepas (SFX `escape`), kembali `IDLE`, umpan tidak dikonsumsi.
-	* `Esc` membatalkan tanpa konsumsi umpan.
+	* `[X]` membatalkan tanpa konsumsi umpan.
 3. **Stage 3: Strike / Minigame (`STRIKE_MINIGAME`)**
 	* Setelah `F` berhasil di Stage 2, minigame terbuka (`SignalBus.minigame_start`).
-	* **Bait Consumption Rule:** 1 unit umpan aktif langsung dikonsumsi saat Stage 3 mulai, walau pemain menang, kalah, atau membatalkan minigame (`Esc`). Jika stok habis, umpan otomatis nonaktif.
+	* **Bait Consumption Rule:** 1 unit umpan aktif langsung dikonsumsi saat Stage 3 mulai, walau pemain menang, kalah, atau membatalkan minigame (`X`). Jika stok habis, umpan otomatis nonaktif.
    * **Minigame Gameplay (Stardew Valley Style):**
 	 * A vertical UI bar containing a player-controlled green catch bar and an erratic fish icon.
 	 * Holding `minigame_reel` moves the green bar up; releasing lets gravity pull it down.
- 	 * **Progress meter:** mulai dari `100%`. Saat ikan berada di dalam bar hijau, bar dipertahankan dan pulih sedikit (`PROGRESS_GAIN = 8%/detik`, maksimum 100%). Saat ikan di luar bar, progress turun sebesar `PROGRESS_LOSS_BASE + PROGRESS_LOSS_DIFFICULTY × difficulty` per detik. Tugas pemain mempertahankan bar dengan menjaga ikan tetap di dalam bar hijau.
+ 	 * **Progress meter:** mulai dari `100%`. Saat ikan berada di dalam bar hijau, stamina pulih (`PROGRESS_GAIN = 15%/detik`, maksimum 100%). Saat ikan di luar bar, stamina turun sebesar `PROGRESS_LOSS_BASE + PROGRESS_LOSS_DIFFICULTY × difficulty` (`8 + 20 × difficulty` %/detik). Tugas pemain mempertahankan bar dengan menjaga ikan tetap di dalam bar hijau.
  	 * **Timer:** `TIME_LIMIT = 20` detik. Timer mulai penuh dan terus turun selama minigame.
-	 * **Menang:** bar sempat turun di bawah `100%`, lalu berhasil **dikembalikan ke `100%`** dan **ditahan selama `WIN_HOLD_TIME = 1,0` detik penuh** → langsung menang (`_end(true)`), ikan masuk tas.
+	 * **Menang:** bar sempat turun di bawah `100%`, lalu berhasil **dikembalikan ke `100%`** dan **ditahan selama `WIN_HOLD_TIME = 0,5` detik penuh** → langsung menang (`_end(true)`), ikan masuk tas.
 	 * **Kalah:** progress mencapai `0%` (bar habis = ikan lepas) **atau** timer habis sebelum syarat menang tercapai.
 	 * Fish movement speed/erraticism scales with Fish Rarity.
-	 * **Revisi 6 (ikan kembali liar, turun diperlambat):** ikan lagi bergerak `60 + 180 × difficulty` px/s, ganti target tiap `rand(0.3–0.9) / (0.5 + difficulty)` detik, target bisa ke seluruh track (`8 .. TRACK_H-8`). Yang diubah cuma arah turun: kalau target di bawah posisi ikan (`_fish_target > _fish_y`), kecepatan dikali `FISH_DOWN_FACTOR = 0.5` supaya tidak langsung drop. Bar hijau tetap kalem: `REEL_ACCEL = 420`, `GRAVITY_ACCEL = 480`, `BAR_MAX_SPEED = 220` px/s.
+	 * **Ikan liar, turun diperlambat:** ikan bergerak `60 + 200 × difficulty` px/s, ganti target tiap `rand(0.3–0.9) / (0.5 + difficulty)` detik, target bisa ke seluruh track (`8 .. TRACK_H-8`). Hanya arah turun yang diperlambat: kalau target di bawah posisi ikan (`_fish_target > _fish_y`), kecepatan dikali `FISH_DOWN_FACTOR = 0.5` supaya tidak langsung drop. Bar hijau tetap kalem: `REEL_ACCEL = 420`, `GRAVITY_ACCEL = 480`, `BAR_MAX_SPEED = 220` px/s, tinggi `BASE_BAR_H = 64` px + `GameManager.rod_bar_bonus()` (Pancingan Pro +20 px).
  	 * Menang menambahkan `+1` item ke stack di Bag (`add_item`, ikan maks 10/slot). Kalah tidak menambah item.
 
 ---
@@ -105,8 +106,8 @@ There are 3 distinct fishing areas. Traveling between areas is handled via map t
 | Area ID | Area Name | Environment Type | Unlock Cost | Unlock Mechanic |
 | :--- | :--- | :--- | :--- | :--- |
 | `map_1` | **Blater River** | River | **0 Coins** (Unlocked by default) | Starting area. |
-| `map_2` | **Mas Edi Blater Fishing Pond** | Local Fishing Pond | **2,000 Coins** | Paid unlock via NPC/Gate trigger (`F`). |
-| `map_3` | **Blater Sea** | Ocean / Sea | **5,000 Coins** | Paid unlock via Ticket Booth (*Loket*) interaction (`F`). |
+| `map_2` | **Mas Edi Blater Fishing Pond** | Local Fishing Pond | **200 Coins** | Paid unlock via NPC/Gate trigger (`F`). |
+| `map_3` | **Blater Sea** | Ocean / Sea | **500 Coins** | Paid unlock via Ticket Booth (*Loket*) interaction (`F`). |
 
 ---
 
@@ -181,58 +182,63 @@ Each rarity tier contains 2 distinct fish species (50/50 split when a rarity tie
 
 ### A. Bait Shop (Consumables)
 
-> **Revisi 4 (2026-12-20):** harga umpan turun dari 20/50/70 → **5/12/20 koin** (karena 1 umpan = 1 lemparan). Efek umpan diubah dari bonus flat ke dua pengali bobot: **`trash_mult`** (mengali bobot `Can`) dan **`rare_mult`** (mengali bobot `Rare` & `Super Rare`). `Legendary` tidak dikali.
+> **Harga final:** **2/5/10 koin** per unit (Bobber/Seaweed/Worm); 1 umpan = 1 lemparan. Efek umpan berupa dua pengali bobot: **`trash_mult`** (mengali bobot `Can`) dan **`rare_mult`** (mengali bobot `Rare` & `Super Rare`); `Legendary` tidak dikali.
 
 Players can buy bait at the shop (interacted via `F`) and activate it via the Bag (`B` -> tekan `E` pada slot umpan, klik baris umpan di ringkasan kiri, atau tombol `Pakai`/`Lepas`). Umpan **opsional**: tanpa umpan tetap bisa memancing, hanya peluang `Can` lebih besar. 1 unit umpan dikonsumsi tiap 1 lemparan yang mencapai `STRIKE_MINIGAME`.
 
 | Item ID | Bait Name | Buy Price | `trash_mult` (bobot Can) | `rare_mult` (Rare & Super Rare) | Tampilan toko |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `bait_bobber` | **Bobber** | `5 Coins` | `×0.40` | `×1.15` | `Can -60% \| rare +15%` |
-| `bait_seaweed` | **Seaweed** | `12 Coins` | `×0.20` | `×1.35` | `Can -80% \| rare +35%` |
-| `bait_worm` | **Worm** | `20 Coins` | `×0.08` | `×1.60` | `Can -92% \| rare +60%` |
+| `bait_bobber` | **Bobber** | `2 Coins` | `×0.40` | `×1.15` | `Can -60% \| rare +15%` |
+| `bait_seaweed` | **Seaweed** | `5 Coins` | `×0.20` | `×1.35` | `Can -80% \| rare +35%` |
+| `bait_worm` | **Worm** | `10 Coins` | `×0.08` | `×1.60` | `Can -92% \| rare +60%` |
 
-- Konsumsi: `-1` stack saat `STRIKE_MINIGAME` mulai (sama untuk menang/kalah/`Esc`). `Esc` saat `CAST_IDLE` tidak memotong umpan. Stok umpan aktif habis (konsumsi terakhir atau dibuang) → `active_bait` otomatis `""`.
-- Semua umpan untung secara rata-rata di Map 1 (nilai harapan per lemparan tanpa umpan ~38 koin → Bobber ~54, Seaweed ~64, Worm ~74).
+- Konsumsi: `-1` stack saat `STRIKE_MINIGAME` mulai (sama untuk menang/kalah/`X`). `[X]` saat `CAST_IDLE` tidak memotong umpan. Stok umpan aktif habis (konsumsi terakhir atau dibuang) → `active_bait` otomatis `""`.
+- Semua umpan untung secara rata-rata di Map 1 (nilai harapan kotor per lemparan tanpa umpan ~38 koin → Bobber ~54, Seaweed ~64, Worm ~74; dengan harga 2/5/10 koin, untung bersih makin besar).
 
 ### B. Rod / Gear Upgrades
-* Players start with a basic Fishing Rod (`rod_basic`) and can purchase upgraded rods at the shop using coins to increase the green catch bar size and stabilize minigame physics for higher-tier maps.
+* Pemain mulai dengan **Pancingan Dasar** (`rod_basic`, gratis, `bar_bonus` 0) dan bisa membeli **Pancingan Pro** (`rod_pro`, **150 koin**, `bar_bonus +20 px`) di tab Beli toko. Pancingan tidak perlu di-equip: `GameManager.active_rod()` otomatis memakai rod yang dimiliki dengan `bar_bonus` tertinggi, dan `rod_pro` hilang dari daftar toko setelah dimiliki.
 
-### C. Start Kit, Koin & Toko (Revisi 4)
+### C. Start Kit, Koin & Toko
 
 - **Start kit pemain baru** (`GameManager.START_COINS`, `START_BAIT`, `START_BAIT_QTY`): **50 koin** + **10 Bobber** di tas; `rod_basic` di tas → otomatis jadi rod aktif (pancingan tidak perlu equip).
-- Umpan awal **tidak** auto-aktif — pemain membuka tas (`B`) lalu tekan `E` pada slot Bobber (atau klik baris Bobber di ringkasan umpan / tombol `Pakai`). Boleh juga memancing tanpa umpan.
-- **Save otomatis (Revisi 14).** State (`coins`, `bag`, `active_bait`, `unlocked_maps`) disimpan ke `user://save.json` lewat autoload `SaveManager` — lihat §7.D. Pindah scene dalam satu sesi tetap tidak me-reset; mulai baru = hapus save / `SaveManager.reset_to_new_game()`.
-- Koin didapat dari tab **Jual** di toko (harga jual ikan di §6.B; `Can` = 0 koin) dan dipakai untuk umpan, `rod_pro` (1.000 koin), serta unlock area lewat loket (`map_2` 2.000, `map_3` 5.000).
-- `HUD.gd` sekarang mengisi label koin dari `GameManager.coins` saat `_ready()` supaya 50 koin awal langsung tampil.
+- Umpan awal **tidak** auto-aktif — pemain membuka tas (`B`) lalu tekan `E` pada slot Bobber (atau klik baris Bobber di ringkasan umpan / tombol `Pakai [E]`). Boleh juga memancing tanpa umpan.
+- **Save 3 slot.** State (`coins`, `bag`, `active_bait`, `unlocked_maps` + `slot_name`, `play_seconds`, `saved_at`) disimpan di `user://save_slot_1..3.json` lewat autoload `SaveManager` — lihat §7.D. Slot dipilih di pop-up Home (§7.F); `Mulai Baru` mereset start kit lalu menulis ke slot itu (`SaveManager.new_game(slot)`), slot lain tidak disentuh.
+- Koin didapat dari tab **Jual** di toko (harga jual ikan di §6.B; `Can` = 0 koin) dan dipakai untuk umpan (2/5/10 koin), `rod_pro` (**150 koin**), serta unlock area lewat loket (`map_2` **200**, `map_3` **500**).
+- `HUD.gd` mengisi label koin dari `GameManager.coins` saat `_ready()` supaya koin awal langsung tampil.
 
-### D. Save/Load (Revisi 14)
+### D. Save/Load 3 Slot
 
-Progress pemain sekarang tersimpan otomatis di `user://save.json` (Windows: `%APPDATA%\Godot\app_userdata\mancing-mania\save.json`). Semua logika ada di autoload baru **`SaveManager`** (`Scripts/Autoload/SaveManager.gd`) — `GameManager.gd`, `GameUI.gd`, `Player.gd`, logic mancing, toko, tas, map, dan HUD **tidak disentuh**.
+Progress pemain tersimpan otomatis di 3 slot terpisah: `user://save_slot_1.json` .. `user://save_slot_3.json`. `user://profile.cfg` menyimpan `[profile] last_slot` (slot terakhir yang dipakai, default 1) supaya Home tahu slot mana yang ditandai. Di Windows foldernya `%APPDATA%\Godot\app_userdata\mancing-mania\`. Semua logika ada di autoload **`SaveManager`** (`Scripts/Autoload/SaveManager.gd`); `GameManager.gd`, `GameUI.gd`, `Player.gd`, logic mancing, toko, tas, map, dan HUD tidak disentuh. Tidak ada simpan/muat manual (`[F5]`/`[F9]` sudah dihapus).
 
 | Hal | Detail |
 | :--- | :--- |
-| **Yang disimpan** | `version`, `coins`, `bag` (`[{item_id, quantity}]`), `active_bait`, `unlocked_maps` |
+| **File** | `user://save_slot_N.json` (N = 1..3) + `user://profile.cfg` (`last_slot`). Slot terpisah: `Lanjut`/`Mulai Baru`/hapus hanya menyentuh satu slot |
+| **Yang disimpan** | `version`, `coins`, `bag` (`[{item_id, quantity}]`), `active_bait`, `unlocked_maps`, `saved_at` (unix time), `slot_name` (maks 16 char), `play_seconds` |
 | **Yang TIDAK disimpan** | posisi pemain, `current_map_id`, state mancing/minigame, dialog toko, isi UI |
-| **Kapan ditulis** | (1) autosave tiap state berubah — dengar `coins_updated`/`bag_updated`/`equipped_slots_updated`/`map_unlocked`, tulis **sekali per frame**; (2) `[F5]` manual; (3) saat keluar (`NOTIFICATION_WM_CLOSE_REQUEST` + `_exit_tree` kalau masih ada perubahan) |
-| **Kapan dibaca** | saat startup: `GameManager._ready()` beri start kit → `SaveManager._ready()` memuat save dan menimpa state (autoload `SaveManager` urut **sebelum** `SFX`/`GameUI`, jadi HUD/tas langsung benar). Tanpa file = start kit + save awal; file rusak = backup `save.json.bak` lalu mulai dari start kit |
-| **`[F9]` manual** | hanya saat tidak mancing & tidak ada UI terbuka (toast "Tutup tas/toko & selesaikan mancing dulu"). Setelah load, sinyal state dipancarkan ulang supaya HUD/tas ikut segar |
-| **Keamanan file** | tulis ke `save.json.tmp` lalu rename → file lama tidak korup kalau proses mati di tengah tulis |
-| **Validasi load** | `version` harus 1; `coins` angka ≥ 0; `bag` array of dict, `item_id` harus ada di `DataManager.FISH/RODS/BAITS`, `quantity` > 0 dan dimasukkan lewat `GameManager.add_item()` (stack + 15 slot dirapikan otomatis); `active_bait` harus umpan valid yang stoknya > 0; `unlocked_maps` hanya key `DataManager.MAPS` dan `map_1` selalu true. Field aneh/tak dikenal diabaikan, tidak crash |
-| **API** | `save_game(manual)`, `load_game(manual)`, `has_save()`, `delete_save()`, `reset_to_new_game()`, `mark_started()`, `has_progress` — dipakai menu Home ("Lanjut"/"Mulai Baru", §7.F) dan menu jeda |
-| **Tes** | `SaveManager` mendeteksi run **headless** (atau argumen `-- --smoke-save`) → otomatis pakai `user://save_smoke_test.json` + autosave mati, jadi `smoke.tscn` tidak pernah membaca/menulis save pemain asli |
+| **Kapan ditulis** | (1) autosave tiap state berubah — dengar `coins_updated`/`bag_updated`/`equipped_slots_updated`/`map_unlocked`, tulis **sekali per frame** ke slot aktif; (2) tiap **20 detik** selama bermain di map (`PLAY_FLUSH_SECONDS`) supaya `play_seconds` tidak hilang kalau game mati paksa; (3) saat keluar (`NOTIFICATION_WM_CLOSE_REQUEST` + `_exit_tree` kalau masih ada perubahan); (4) aksi Home (`new_game`, `rename_slot`, `Keluar`) |
+| **Kapan dibaca** | saat startup: `GameManager._ready()` beri start kit → `SaveManager._ready()` memuat `last_slot` kalau valid (kalau tidak, `active_slot = 0`). `Lanjut` di Home memanggil `continue_game(slot)`, `Mulai Baru` memanggil `new_game(slot)` (reset start kit + tulis slot itu). Setelah load, sinyal state dipancarkan ulang supaya HUD/tas segar |
+| **Migrasi save lama** | `user://save.json` (format sebelum 3 slot) dipindah **sekali** ke `save_slot_1.json` saat boot, tanpa menimpa slot 1 yang sudah berisi; kalau `profile.cfg` belum ada, `last_slot` = 1 |
+| **File rusak** | slot yang JSON-nya invalid / `version` bukan 1 / `coins` negatif dianggap tidak valid: `slot_summary()` → `valid = false` (Home menampilkan `Save rusak`), `load_game()` mencadangkan file ke `<file>.bak` lalu gagal tanpa crash |
+| **Keamanan file** | tulis ke `<file>.tmp` lalu rename → file lama tidak korup kalau proses mati di tengah tulis; rename di-retry sekali setelah hapus target kalau platform menolak |
+| **Validasi load** | `version` harus 1; `coins` angka ≥ 0; `bag` array of dict, `item_id` harus ada di `DataManager.FISH/RODS/BAITS`, `quantity` > 0 dan dimasukkan lewat `GameManager.add_item()` (stack + 15 slot dirapikan otomatis); `active_bait` harus umpan valid yang stoknya > 0; `unlocked_maps` hanya key `DataManager.MAPS` dan `map_1` selalu true; `slot_name` dibersihkan (karakter kontrol dibuang, spasi pinggir dipangkas, maks 16); `play_seconds` ≥ 0. Field aneh/tak dikenal diabaikan, tidak crash |
+| **Hapus slot** | `delete_slot(slot)` buang `.json`, `.bak`, `.tmp`; kalau slot itu sedang aktif, `active_slot` dimatikan supaya autosave tidak menulis ulang file yang baru dihapus |
+| **Nama slot** | `rename_slot(slot, name)`: string kosong = kembali tampil `Slot N`; slot aktif disimpan lewat `save_game`, slot lain cukup mengganti key `slot_name` di JSON-nya tanpa mengubah field lain |
+| **Waktu main** | `add_play_time(delta)` dipanggil tiap frame **hanya saat scene `map_main.tscn` aktif dan tidak di-pause** (bukan di Home/menu jeda); `play_seconds()` mengembalikan total detik slot aktif |
+| **API** | `slot_path(slot)`, `slot_exists(slot)`, `has_save()`, `has_any_save()`, `set_active_slot(slot)`, `last_slot()`, `slot_summary(slot)` → `{exists, valid, coins, items, saved_at, name, play_seconds}` (`items` = jumlah baris tas), `delete_slot(slot)`, `rename_slot(slot, name)`, `add_play_time(sec)`, `play_seconds()`, `continue_game(slot)`, `new_game(slot)`, `save_game(manual)`, `load_game(manual)`, `reset_to_new_game()` |
+| **Tes** | `SaveManager` mendeteksi run **headless** (atau argumen `-- --smoke-save`) → otomatis pakai `user://save_smoke_test_slot_N.json` + `user://profile_smoke_test.cfg` + `user://save_smoke_test_legacy.json`, autosave mati, jadi `smoke.tscn` tidak pernah membaca/menulis save pemain asli |
 
 ### E. Menu Jeda, Pengaturan & Bantuan (Revisi 15)
 
-Menu jeda dibuka dengan `[Esc]` **hanya saat pemain senggang** (tidak mancing, tidak ada tas/toko/minigame terbuka). Seluruh UI dibuat dari kode di autoload baru **`MenuUI`** (`Scripts/UI/MenuUI.gd`, CanvasLayer layer 10, `PROCESS_MODE_ALWAYS`). Tidak ada satu baris pun di `GameManager.gd`, `GameUI.gd`, `HUD.gd`, `Player.gd`, map, `Scenes/`, `Scripts/World/`, maupun logic mancing/toko/tas yang berubah.
+Menu jeda dibuka dengan `[Esc]` **selama tidak ada tas/toko terbuka** — termasuk saat mancing atau minigame aktif (game di-pause). Mancing dibatalkan dengan `[X]`, bukan `Esc`. Seluruh UI dibuat dari kode di autoload **`MenuUI`** (`Scripts/UI/MenuUI.gd`, CanvasLayer layer 10, `PROCESS_MODE_ALWAYS`). Tidak ada satu baris pun di `GameManager.gd`, `GameUI.gd`, `HUD.gd`, `Player.gd`, map, `Scenes/`, `Scripts/World/`, maupun logic mancing/toko/tas yang berubah.
 
 | Hal | Detail |
 | :--- | :--- |
-| **Isi menu** | `Lanjut` · `Pengaturan` · `Bantuan` · `Simpan [F5]` · `Kembali ke Home` · `Keluar Game` |
+| **Isi menu** | `Lanjut` · `Pengaturan` · `Bantuan` · `Kembali ke Home` · `Keluar Game` (tidak ada tombol simpan manual) |
 | **Pause** | `get_tree().paused = true` → gerak/mancing/UI berhenti. Audio tetap jalan karena autoload `SFX` = `PROCESS_MODE_ALWAYS` (tanpa itu BGM ikut mati saat pause) |
-| **Urutan `[Esc]` (tidak diubah)** | (1) mancing aktif → `Player` membatalkan mancing; (2) tas/toko terbuka → `GameUI` menutupnya; (3) minigame terbuka → menu tidak bisa dibuka; (4) senggang → menu jeda terbuka; `[Esc]` lagi / tombol `Lanjut` → tutup + unpause. `MenuUI` sengaja **tidak** menandai input sebagai handled saat guard aktif, jadi handler lama tetap menerima `Esc` |
+| **Urutan `[Esc]`** | (1) tas/toko terbuka → `GameUI` menutupnya (input diteruskan); (2) mancing/minigame/senggang → menu jeda terbuka (`MenuUI._input`, game ter-pause); `[Esc]` lagi / tombol `Lanjut` → tutup + unpause. Di Home `home_mode` mematikan menu jeda, `[Esc]` hanya menutup panel/pop-up |
+| **Batalkan mancing `[X]`** | `MenuUI` menangkap `X` sebelum handler lain: kalau mancing/minigame aktif → `FishingMachine.cancel_fishing()` + SFX `escape`; kalau tas/toko terbuka → tidak dikonsumsi (tas memakai `X` untuk buang item) |
 | **`Pengaturan`** | slider Volume Musik / SFX (0–100, apply langsung ke `AudioServer`) + toggle layar penuh. **Master sengaja tidak diekspos** supaya volume tidak turun dua kali. Semua perubahan langsung disimpan ke `user://settings.cfg`. `[Esc]`/`Kembali` di sub-panel balik ke panel jeda |
-| **`Bantuan`** | tabel kontrol `[WASD]` `[F]` `[B]` `[E]` `[Q]`/`[R]` `[Enter]` `[F5]`/`[F9]` `[Esc]` + 4 langkah mancing/minigame (konstanta `MenuUI.HELP_LINES`, mudah diedit) |
-| **`Simpan`** | `SaveManager.save_game(true)` lalu status "Game tersimpan" muncul di panel |
+| **`Bantuan`** | 6 tab: **Dasar**, **Tas & Umpan**, **Toko**, **Tutorial Mancing**, **Loket**, **Kontrol**. Lima tab pertama menampilkan demo animasi (`BasicsTutorialDemo`, `BagTutorialDemo`, `ShopTutorialDemo`, `FishingTutorialDemo`, `UnlockTutorialDemo`), tab **Kontrol** menampilkan `MenuUI.HELP_LINES` (tanpa `[F5]`/`[F9]`) |
 | **`Keluar Game`** | simpan dulu (`SaveManager.save_game(false)`) baru `get_tree().quit()`. Tes mematikan `MenuUI.quit_allowed` supaya run otomatis tidak ikut keluar |
 | **`Kembali ke Home`** | simpan dulu (`SaveManager.save_game(false)`), tutup menu + unpause, lalu pindah ke `Scenes/UI/HomeScreen.tscn`. Tes mematikan `MenuUI.change_scene_allowed` |
 | **Audio bus baru** | autoload `SettingsManager` membuat bus `Music` (BGM) dan `SFX` (one-shot/VO/langkah kaki) saat runtime — project ini sebelumnya cuma punya `Master`. `SFX.gd` mengarahkan tiap player ke bus yang benar (fallback ke `Master` kalau bus tidak ada) dan menambah `bus_of(key)` untuk tes. Tidak perlu file bus layout |
@@ -240,21 +246,23 @@ Menu jeda dibuka dengan `[Esc]` **hanya saat pemain senggang** (tidak mancing, t
 | **Isolasi tes** | run **headless** (atau `-- --smoke-save`) memakai `user://settings_smoke_test.cfg` dan **tidak** mengubah window, jadi setting pemain asli aman |
 | **API** | `MenuUI.open()`, `close()`, `is_open()`, `open_settings(back_to_pause)`, `open_help(back_to_pause)`, `quit_game()`, `go_home()`, `has_button(text)`, `help_text()`; `SettingsManager.set_volume(bus, v)`, `get_volume(bus)`, `set_fullscreen(b)`, `is_fullscreen()`, `load_settings()`, `save_settings()`, `reset_defaults()` |
 
-### F. Home Screen (Revisi 16)
+### F. Home Screen & Slot Picker
 
-Main scene sekarang `Scenes/UI/HomeScreen.tscn` (`project.godot` → `run/main_scene`). Isinya judul + tombol **Lanjut · Mulai Baru · Pengaturan · Bantuan · Keluar**, dengan background `Scene/Map/map_main.tscn` yang di-`instantiate()` apa adanya dan dikamera-i otomatis (`HomeCamera`). Map, `Scripts/World/*`, `Player.gd/.tscn`, `HUD.gd`, `GameUI.gd`, `GameManager.gd`, dan logic mancing **tidak diedit**.
+Main scene `Scenes/UI/HomeScreen.tscn` (`project.godot` → `run/main_scene`). Isinya judul + baris info save + tombol **Lanjut · Mulai Baru · Pengaturan · Bantuan · Keluar**, dengan background `Scene/Map/map_main.tscn` yang di-`instantiate()` apa adanya (`HomeCamera` auto-pan, `HomePlayback` diorama). Map, `Scripts/World/*`, `Player.gd/.tscn`, `HUD.gd`, `GameUI.gd`, `GameManager.gd`, dan logic mancing **tidak diedit**. Layout pop-up slot ada langsung di scene (node `SlotPicker`, bisa diatur di editor); script hanya mengurus isi baris dan aksi.
 
 | Hal | Detail |
 | :--- | :--- |
-| **Background** | map di-instance sebagai dekorasi. Node `Player` dibuang **sebelum** masuk tree (tanpa `_ready`, grup, input, fisika), lalu `HomeCamera` menyusuri `MapMain.get_world_rect()` (grup `map_bounds`) bolak-balik diagonal. Konstanta `ZOOM_LEVEL` 2.0 / `TRAVEL_SECONDS` 32 / `MARGIN` 56 gampang diubah; `sample_position(t)` fungsi murni supaya bisa dites |
+| **Info save** | label di bawah judul: `<nama slot> · N koin · terakhir dd-mm-yyyy hh:mm` untuk slot terakhir yang valid, atau `Belum ada save — pilih Mulai Baru` |
+| **`Lanjut` / `Mulai Baru`** | keduanya membuka **pop-up Pilih Slot** (3 baris). `Lanjut` → `SaveManager.continue_game(slot)`; `Mulai Baru` → slot kosong langsung `new_game(slot)`, slot berisi/rusak lewat `ConfirmationDialog` timpa dulu. `Lanjut` nonaktif kalau tidak ada slot valid (`slot_summary().valid`) |
+| **Baris slot** | badge nomor + ikon panel abu berisi `rod-wood.png`, nama slot (klik nama atau `[R]` saat baris difokus untuk ganti nama; Enter/blur simpan, `[Esc]` batal, kosong = `Slot N`, maks 16 char), `Terakhir kali akses: dd-mm-yyyy hh:mm`, kanan: ikon koin + jumlah (`1.250`) dan ikon jam + total waktu main (`45 dtk` / `15 mnt` / `1 jam 30 mnt`). Slot kosong/rusak menampilkan `Kosong`/`Save rusak` dengan nilai `-`; di mode `Lanjut` baris tidak valid diredupkan dan tidak bisa dipilih |
+| **Hapus slot** | tombol 26×26 di pojok kanan atas baris, hanya muncul kalau file slot ada. Membuka `ConfirmationDialog` (`Hapus`), lalu `SaveManager.delete_slot(slot)` (`.json`, `.bak`, `.tmp`); slot lain tidak tersentuh |
+| **Navigasi pop-up** | panah/`WASD` pindah fokus (slot valid lalu `Batal`), `[Enter]` pilih, `[Esc]` tutup pop-up. `[R]` hanya aktif saat fokus di baris slot valid |
+| **Background** | map di-instance sebagai dekorasi. Node `Player` dibuang **sebelum** masuk tree (tanpa `_ready`, grup, input, fisika), lalu `HomeCamera` menyusuri `MapMain.get_world_rect()` (grup `map_bounds`) bolak-balik diagonal; `HomePlayback` menambah aktor dekorasi (jalan & memancing) di tepi kolam. Konstanta `ZOOM_LEVEL` 2.0 / `TRAVEL_SECONDS` 32 / `MARGIN` 56 gampang diubah; `sample_position(t)` fungsi murni supaya bisa dites |
 | **Kamera aman** | `clamp_inside()` menahan tampilan kamera di dalam rect map; kalau map lebih kecil dari layar, kamera ditaruh di tengah. Bounds dihitung dari `GroundLayer`, jadi map boleh diperluas tanpa ubah Home |
-| **`Lanjut`** | masuk ke map tanpa reset state. Nonaktif kalau `SaveManager.has_progress == false` (save awal otomatis saat pertama boot tidak dihitung sebagai progress) |
-| **`Mulai Baru`** | `ConfirmationDialog` "Hapus progress sekarang dan mulai dari awal?" → `delete_save()` + `reset_to_new_game()` + `save_game(false)` lalu masuk map. Klik tombol saja tidak menghapus apa pun sebelum konfirmasi |
 | **`Pengaturan` / `Bantuan`** | buka panel `MenuUI` yang sama dengan `back_to_pause = false`; `[Esc]` menutup panel, **tidak** membuka menu jeda (di Home `MenuUI.home_mode = true`) |
 | **`Keluar`** | simpan state terakhir lalu `get_tree().quit()` (tes: `HomeScreen.quit_allowed = false`) |
 | **HUD** | `GameUI.hud` disembunyikan saat Home tampil dan dipulihkan di `_exit_tree()`, jadi HUD/`GameUI` tetap dipakai saat masuk map. `HUD.gd` tidak disentuh |
-| **`SaveManager.has_progress`** | `true` kalau save sudah ada saat boot, pemain pernah masuk game (`mark_started()`), atau save/load terjadi setelah boot. `delete_save()` mengembalikannya ke `false`. Dipakai tombol `Lanjut` |
-| **Tes** | `build_background=false` + `change_scene_allowed=false` + `quit_allowed=false` supaya smoke test tidak mengubah scene global; ada tes tambahan yang menyalakan background untuk memastikan map terpasang, `Player` benar-benar dibuang, dan kamera mulai di dalam bounds |
+| **Tes** | `build_background=false` + `change_scene_allowed=false` + `quit_allowed=false` supaya smoke test tidak mengubah scene global; tes tambahan menyalakan background untuk memastikan map terpasang, `Player` benar-benar dibuang, dan kamera mulai di dalam bounds; tes picker mengisi slot tes (nama, koin, playtime) lalu rename/hapus/`Lanjut`/`Mulai Baru` |
 
 ---
 
@@ -275,14 +283,16 @@ Semua aset visual saat ini masih **placeholder** (kotak/label berwarna + shape b
 | 1 | ~~Player: kotak biru~~ **SUDAH ADA** — `AnimatedSprite2D` di `Scenes/Entities/Player.tscn`, animasi `walk_front/back/left/right` (4 frame) + `fishing_left/right` | `Assets/Sprites/Chara/` | Tambah/ganti frame: `Walk *.png` (jalan 4 arah) & `mancing left/right (1).png` (animasi mancing). Tambah frame baru = tambah di `SpriteFrames` di Editor, jangan ubah kode |
 | 2 | Bobber mancing + tanda `!` (digambar via `_draw()`) | `Scripts/Fishing/FishingMachine.gd` → `func _draw()` | Hapus isi `_draw()`, tambah `Sprite2D` anak node di `Player.tscn` (di bawah `FishingMachine`), toggle `visible` sesuai `state` |
 | 3 | Kolam/zona toko/loket: kotak transparan berwarna (biru/cokelat/ungu) | `Scripts/World/FishingZone.gd`, `ShopZone.gd`, `UnlockBooth.gd` → `func _draw()` | Hapus isi `_draw()`, ganti dengan sprite dekorasi. **Jangan hapus `collision_layer = 2` dan `add_to_group(...)`** — itu deteksi interaksi Player |
-| 4 | ~~Ikon item~~ **SUDAH ADA** — semua ikan + can (`Assets/Sprites/Fish/`), umpan (`bobber-red.png`, `seaweed.png`, `worm.png`), pancingan (`rod-wood.png`, `hook.png`), koin (`coin.png`) dari `Assets/Sprites/Tools/`. Semua 16×16, di-scale nearest di UI | `Scripts/Autoload/DataManager.gd` → `const FISH` / `BAITS` / `RODS`, key `icon`; `COIN_ICON` | Ganti path `icon` per item. File baru drop di `Assets/Sprites/Fish/` atau `Tools/` lalu jalankan `godot --headless --path . --import` |
+| 4 | ~~Ikon item~~ **SUDAH ADA** — semua ikan + can (`Assets/Sprites/Fish/`), umpan (`bobber-red.png`, `seaweed.png`, `worm.png`), pancingan (`rod-wood.png`, `hook.png`), koin (`coin.png`) dari `Assets/Sprites/Tools/`. Semua 16×16, di-scale nearest di UI | `Scripts/Autoload/DataManager.gd` → `const FISH` / `BAITS` / `RODS`, key `icon`; `COIN_ICON` | Ganti path `icon` per item. File baru drop di `Assets/Sprites/Fish/` atau `Tools/` lalu jalankan `godot --headless --path . --import`. Pop-up slot memakai `AtlasTexture_coin` region `Rect2(5, 5, 6, 6)` (art koin cuma 6×6 di tengah `coin.png` 16×16) — sesuaikan region ini kalau art koin diganti |
 | 5 | ~~Ikan di minigame~~ **DESAIN**: species disembunyikan, pakai lingkaran placeholder abu-abu (by design, biar penasaran) | `Scripts/UI/MinigameUI.gd` → `_fish` (Panel + StyleBoxFlat radius 10) | Ubah warna/ukuran di `_ready()`. Species asli muncul di popup hasil (item 11) |
 | 11 | **Catch popup "you got:"** — tampil saat ikan didapat: gambar ikan + `nama | rarity`, auto masuk tas | `Scripts/UI/CatchPopup.gd` | Ubah layout (`SHOW_TIME` = lama tampil, posisi Panel, font). Ikon otomatis ikut `DataManager.item_icon()` |
 | 6 | Bar hijau minigame: ColorRect polos | `Scripts/UI/MinigameUI.gd` → `_ready()` (`_bar`) | Ganti `color`, atau pakai `StyleBoxFlat`/texture strip |
 | 7 | Warna rarity (kuning=Legendary, dst) | `Scripts/Autoload/DataManager.gd` → `const RARITY_COLOR` | Ubah `Color(...)` per rarity, atau ganti pemakaian warna dengan ikon rarity di file #4 |
 | 8 | Font bawaan Godot | `project.godot` → `gui/theme/custom_font` | Drop `.ttf` di `Assets/Fonts/`, set sebagai default font di Project Settings → GUI → Theme |
 | 9 | ~~Audio belum ada~~ **SUDAH ADA (Revisi 10–13)** — 10 SFX (termasuk langkah kaki) + VO toko + BGM world/minigame di `Assets/Audios/` | `Scripts/Autoload/SFX.gd` → `const TRACKS` (path, `gain_db`, `start`, `loop`) | Ganti file dengan nama sama (daftar di bawah) atau ubah `TRACKS` kalau nama beda. File belum ada = silent tanpa error |
-| 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Uji cepat saja. **Main scene = `Scene/Map/map_main.tscn`** (sudah diset di `project.godot`) |
+| 10 | Test scene (ruang uji polos dengan 3 zona) | `Scenes/Test/TestScene.tscn` | Uji cepat saja. **Main scene = `Scenes/UI/HomeScreen.tscn`**, masuk map lewat tombol `Lanjut`/`Mulai Baru` |
+| 12 | Ikon **jam** (total waktu main) & **tong sampah** (hapus slot) di pop-up Home — masih digambar kode | `Scripts/UI/PlaceholderIcon.gd` (+ node `TimeIcon` / tombol hapus di `Scenes/UI/HomeScreen.tscn`) | Siapkan tekstur 24×24 (jam) dan 26×26 (trash), lalu ganti node `PlaceholderIcon` di scene dengan `TextureRect`/`TextureButton`. Tebal garis placeholder ikut radius (`maxf(1.8, radius * 0.16)`) |
+| 13 | Gaya pop-up slot (kartu parchment) | `Scenes/UI/HomeScreen.tscn` (`StyleBoxFlat_*`) + `Assets/UI/ui_theme.tres` | Parchment krem `#ffd68a` border `#7a3c0e`; label memakai serif 18 warna `#7a3c12`; ikon koin & jam `custom_minimum_size` 24×24; kolom hapus 26 px supaya kolom tidak bergeser |
 
 ### Audio (`Assets/Audios/`, Revisi 10–13)
 Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SFX.gd`). `gain_db` mengkompensasi level file supaya terdengar rata; `start` melewati senyap di awal file; `play(key)` memutar `volume_db = gain_db + offset`.
@@ -320,9 +330,9 @@ Semua key, level, dan offset senyap diatur di `SFX.TRACKS` (`Scripts/Autoload/SF
 
 ### Struktur yang sudah jadi (tidak perlu diubah)
 - **Autoload (8):** `SignalBus`, `DataManager`, `GameManager`, `SettingsManager`, `SaveManager`, `SFX`, `GameUI`, `MenuUI` — terdaftar di `project.godot`. Urutan penting: `SettingsManager` **sebelum** `SFX` (bus `Music`/`SFX` harus sudah dibuat waktu player audio lahir), `SaveManager` setelah `GameManager` tapi sebelum `SFX`/`GameUI` (load terjadi sebelum HUD dibuat), dan `MenuUI` paling akhir (input `Esc` sampai ke dia hanya kalau `Player`/`GameUI` tidak memakainya).
-- **Input:** 13 action (`move_*`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`, `save_manual`, `load_manual`) sudah dikonfigurasi di `project.godot` sesuai §2. `equip_toggle` (`E`) dipakai untuk pasang/lepas umpan saat tas terbuka (Revisi 8); action toko `shop_tab_buy` (`Q`), `shop_tab_sell` (`R`), `shop_action` (`Enter`); `save_manual` (`F5`) / `load_manual` (`F9`) ditangani autoload `SaveManager` (Revisi 14).
+- **Input:** 11 action (`move_up/down/left/right`, `interact`, `toggle_bag`, `equip_toggle`, `minigame_reel`, `cancel_fishing`, `zoom_in`, `zoom_out`, `shop_tab_buy`, `shop_tab_sell`, `shop_action`) di `project.godot` sesuai §2. `equip_toggle` (`E`) = pasang/lepas umpan saat tas terbuka; `cancel_fishing` (`Esc`) = menu jeda/tutup UI. `[X]` (batal mancing / buang item) bukan action InputMap — ditangani `MenuUI` dan `BagUI`. `[F5]`/`[F9]` sudah dihapus.
 - **Zona interaksi:** taruh `Area2D` + `CollisionShape2D` (Rectangle) di map, lalu attach script `FishingZone.gd` / `ShopZone.gd` / `UnlockBooth.gd`. Set `map_id` (`map_1`/`map_2`/`map_3`) di Inspector. Player otomatis deteksi lewat `collision_layer = 2`.
-- **Main scene:** `Scenes/UI/HomeScreen.tscn` (Revisi 16) — judul + tombol Lanjut/Mulai Baru/Pengaturan/Bantuan/Keluar di atas background map auto-pan; tombol masuk game pindah ke `Scene/Map/map_main.tscn`.
+- **Main scene:** `Scenes/UI/HomeScreen.tscn` — judul + info save + tombol Lanjut/Mulai Baru (pop-up pilih 3 slot)/Pengaturan/Bantuan/Keluar di atas background map auto-pan + `HomePlayback`; tombol masuk game pindah ke `Scene/Map/map_main.tscn`.
 - **Uji logika:** `godot --headless --path . res://tools/smoke.tscn` → harus cetak `SMOKE PASS`.
 - **Validasi map:** `godot --headless --path . res://tools/validate_map.tscn` → harus cetak `MAP VALID`.
 
@@ -374,6 +384,8 @@ Pilih node TileMapLayer → panel **TileSet** di bawah → tab **Paint → Physi
 ## 11. Log Perubahan (Changelog)
 
 Format entri: `Revisi N — YYYY-MM-DD (terakhir HH:MM) — ringkasan`. Nomor revisi naik tiap batch perubahan logika/konten (Revisi 1 = commit awal).
+
+> **Arsip.** Entri di bawah adalah log historis Revisi 1–16 dan tabel ringkasan Revisi 5–17; detail lama (mis. `save.json`, `[F5]`/`[F9]`) sengaja tidak ditulis ulang. Kondisi game sekarang ada di bagian 1–10 di atas, dan log lengkap Revisi 17–36 ada di `update_ime.md`.
 
 ### Ringkasan cepat revisi terbaru
 | Revisi | Inti perubahan |
