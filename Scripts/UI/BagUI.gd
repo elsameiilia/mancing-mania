@@ -20,7 +20,7 @@ const DETAIL_SIZE := Vector2(438, 69)
 const EQUIP_ROW_1_POS := Vector2(9, 231)
 const EQUIP_ROW_2_POS := Vector2(9, 273)
 const EQUIP_ROW_SIZE := Vector2(180, 36)
-const PORTRAIT_TEX := "res://Assets/Sprites/Chara/Walk front (1).png"
+const PORTRAIT_TEX := "res://Assets/Sprites/Chara/MC/Walk front (1).png"
 const DISCARD_KEY := KEY_X
 
 const COL_BG := Color(0.13, 0.11, 0.09, 0.97)
