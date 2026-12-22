@@ -23,12 +23,19 @@ const TEX_COIN := preload("res://Assets/Sprites/Tools/coin.png")
 
 const ITEMS := [
 	{"name": "Waderes Fish", "meta": "Common · Jual 10", "qty": 3, "tex": TEX_FISH, "bait": false},
-	{"name": "Worm", "meta": "Umpan · Harga 20", "qty": 4, "tex": TEX_WORM, "bait": true},
-	{"name": "Bobber", "meta": "Umpan · Harga 5", "qty": 2, "tex": TEX_BOBBER, "bait": true},
+	{"name": "Worm", "id": "bait_worm", "meta": "Umpan · Harga 10", "qty": 4, "tex": TEX_WORM, "bait": true},
+	{"name": "Bobber", "id": "bait_bobber", "meta": "Umpan · Harga 2", "qty": 2, "tex": TEX_BOBBER, "bait": true},
 	{"name": "Pancingan Dasar", "meta": "Pancingan · auto", "qty": 1, "tex": TEX_ROD, "bait": false},
 	{"name": "Nilowoh Fish", "meta": "Uncommon · Jual 50", "qty": 1, "tex": TEX_FISH_RARE, "bait": false},
-	{"name": "Seaweed", "meta": "Umpan · Harga 12", "qty": 3, "tex": TEX_SEAWEED, "bait": true},
+	{"name": "Seaweed", "id": "bait_seaweed", "meta": "Umpan · Harga 5", "qty": 3, "tex": TEX_SEAWEED, "bait": true},
 ]
+
+## Meta baris demo; umpan ambil harga terbaru dari DataManager (bukan hardcode).
+func _item_meta(item: Dictionary) -> String:
+	var id := str(item.get("id", ""))
+	if id != "" and DataManager.BAITS.has(id):
+		return "Umpan · Harga %d" % DataManager.price_of(id)
+	return str(item["meta"])
 
 func step_texts() -> Array:
 	return STEP_TEXTS
@@ -183,7 +190,7 @@ func _draw_detail(detail: Rect2, selected: int) -> void:
 	_draw_tex(tex, Rect2(detail.position.x + 5, detail.position.y + 9, 26, 26))
 	draw_string(font, Vector2(detail.position.x + 36, detail.position.y + 17), str(item["name"]),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COL_GOLD)
-	draw_string(font, Vector2(detail.position.x + 36, detail.position.y + 33), str(item["meta"]),
+	draw_string(font, Vector2(detail.position.x + 36, detail.position.y + 33), _item_meta(item),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.75))
 
 	if bool(item["bait"]):

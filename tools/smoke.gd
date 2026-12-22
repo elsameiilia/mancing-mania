@@ -8,12 +8,15 @@ func _ready() -> void:
 
 	# save: run headless harus otomatis pakai file tes (save pemain asli tidak disentuh),
 	# lalu mulai dari kondisi new game yang deterministik.
-	if SaveManager.save_path != SaveManager.TEST_SAVE_PATH:
-		fails.append("run headless harus otomatis pakai save tes, dapat '%s'" % SaveManager.save_path)
-	SaveManager.save_path = SaveManager.TEST_SAVE_PATH
+	if SaveManager.slot_prefix != SaveManager.TEST_SLOT_PREFIX:
+		fails.append("run headless harus otomatis pakai slot tes, dapat '%s'" % SaveManager.slot_prefix)
+	SaveManager.slot_prefix = SaveManager.TEST_SLOT_PREFIX
+	SaveManager.profile_path = SaveManager.TEST_PROFILE_PATH
+	SaveManager.legacy_path = SaveManager.TEST_LEGACY_PATH
 	SaveManager.autosave_enabled = false
 	SaveManager.save_on_exit = false
-	SaveManager.delete_save()
+	_clear_test_save()
+	SaveManager.set_active_slot(0)
 	SaveManager.reset_to_new_game()
 
 	# start kit pemain baru (harus dicek sebelum tes lain mengubah state)
@@ -26,7 +29,7 @@ func _ready() -> void:
 		fails.append("rod_basic harus ter-equip di awal")
 	if GameManager.equipped_bait() != "":
 		fails.append("umpan awal tidak boleh auto-equip")
-	for pair in [["bait_bobber", 5], ["bait_seaweed", 12], ["bait_worm", 20]]:
+	for pair in [["bait_bobber", 2], ["bait_seaweed", 5], ["bait_worm", 10]]:
 		if DataManager.price_of(pair[0]) != int(pair[1]):
 			fails.append("harga %s harus %d, dapat %d" % [pair[0], pair[1], DataManager.price_of(pair[0])])
 
@@ -149,13 +152,17 @@ func _ready() -> void:
 	if worm_leg > 3:
 		fails.append("Legendary + Worm tidak boleh meledak: %d dari %d" % [worm_leg, wrolls])
 
-	# unlock peta
+	# unlock peta (harga dibaca dari DataManager, bukan angka hardcode)
+	var price_map2 := int(DataManager.MAPS["map_2"]["unlock_cost"])
 	GameManager.coins = 0
 	if GameManager.try_unlock_map("map_2"):
 		fails.append("unlock harus gagal tanpa koin")
-	GameManager.add_coins(2000)
+	GameManager.add_coins(price_map2 - 1)
+	if GameManager.try_unlock_map("map_2"):
+		fails.append("unlock harus gagal kalau koin kurang dari %d" % price_map2)
+	GameManager.add_coins(1)
 	if not GameManager.try_unlock_map("map_2"):
-		fails.append("unlock harus berhasil dgn 2000 koin")
+		fails.append("unlock harus berhasil dgn %d koin" % price_map2)
 	if GameManager.coins != 0:
 		fails.append("koin harus habis utk unlock, sisa %d" % GameManager.coins)
 
@@ -165,20 +172,15 @@ func _ready() -> void:
 	# input map sesuai game_guide.md + zoom + cancel_fishing
 	for a in ["move_up", "move_down", "move_left", "move_right",
 			"interact", "toggle_bag", "equip_toggle", "minigame_reel",
-			"zoom_in", "zoom_out", "cancel_fishing", "save_manual", "load_manual"]:
+			"zoom_in", "zoom_out", "cancel_fishing"]:
 		if not InputMap.has_action(a):
 			fails.append("input action hilang: " + a)
-	# keybind manual save/load harus benar-benar terpasang (F5 / F9)
-	for pair in [["save_manual", KEY_F5], ["load_manual", KEY_F9]]:
-		var evs := InputMap.action_get_events(pair[0])
-		if evs.is_empty() or not (evs[0] is InputEventKey):
-			fails.append("action %s harus punya keybind keyboard" % pair[0])
-			continue
-		var kev := evs[0] as InputEventKey
-		if kev.physical_keycode != int(pair[1]) and kev.keycode != int(pair[1]):
-			fails.append("action %s harus terikat ke keycode %d, dapat phys %d / key %d" % [pair[0], int(pair[1]), kev.physical_keycode, kev.keycode])
+	# F5/F9 sudah dihapus: save hanya lewat 3 slot di Home (Revisi 31)
+	for a in ["save_manual", "load_manual"]:
+		if InputMap.has_action(a):
+			fails.append("input action %s harus dihapus (save lewat slot di Home)" % a)
 
-	# save/load: round-trip, autosave, [F5]/[F9], file rusak, save saat keluar
+	# save/load: 3 slot terpisah, autosave slot aktif, file rusak, migrasi save lama
 	_test_save(fails)
 
 	# settings: bus Music/SFX, volume, fullscreen, settings.cfg
@@ -250,17 +252,39 @@ func _ready() -> void:
 	_run_interactive.call_deferred()
 
 func _test_save(fails: Array[String]) -> void:
-	# new game: reset + save awal
-	SaveManager.delete_save()
-	SaveManager.reset_to_new_game()
+	# 3 slot terpisah + profile slot terakhir
+	if SaveManager.SLOT_COUNT != 3:
+		fails.append("jumlah slot harus 3, dapat %d" % SaveManager.SLOT_COUNT)
+	for i in range(1, SaveManager.SLOT_COUNT + 1):
+		SaveManager.delete_slot(i)
+	SaveManager.set_active_slot(0)
 	if SaveManager.has_save():
-		fails.append("delete_save harus menghapus file save tes")
-	if not SaveManager.save_game(false):
-		fails.append("save_game harus berhasil")
+		fails.append("has_save harus false tanpa slot aktif")
+	if SaveManager.save_game(false):
+		fails.append("save_game tanpa slot aktif harus ditolak")
+	for i in range(1, SaveManager.SLOT_COUNT + 1):
+		var nxt := i % SaveManager.SLOT_COUNT + 1
+		if SaveManager.slot_path(i) == SaveManager.slot_path(nxt):
+			fails.append("path slot %d harus unik" % i)
+
+	# Mulai Baru di slot 2: reset start kit lalu tulis ke slot 2 saja
+	SaveManager.reset_to_new_game()
+	if not SaveManager.new_game(2):
+		fails.append("new_game(2) harus berhasil")
 		return
-	if not SaveManager.has_save():
-		fails.append("save_game harus membuat file save")
+	if SaveManager.active_slot != 2:
+		fails.append("slot aktif harus 2 setelah new_game(2), dapat %d" % SaveManager.active_slot)
+	if not FileAccess.file_exists(SaveManager.slot_path(2)):
+		fails.append("new_game harus menulis file slot 2")
 		return
+	if FileAccess.file_exists(SaveManager.slot_path(1)) or FileAccess.file_exists(SaveManager.slot_path(3)):
+		fails.append("new_game slot 2 tidak boleh menyentuh slot lain")
+	if SaveManager.last_slot() != 2:
+		fails.append("profile harus mengingat slot terakhir (2), dapat %d" % SaveManager.last_slot())
+	if int(SaveManager.slot_summary(2).get("coins", -1)) != GameManager.START_COINS:
+		fails.append("ringkasan slot 2 harus memuat koin start kit")
+	if bool(SaveManager.slot_summary(1).get("exists", true)):
+		fails.append("slot 1 harus kosong")
 	var d = _read_save()
 	if typeof(d) != TYPE_DICTIONARY:
 		fails.append("save harus berupa JSON object")
@@ -277,7 +301,7 @@ func _test_save(fails: Array[String]) -> void:
 		if d.has(bad):
 			fails.append("save tidak boleh menyimpan field runtime: " + bad)
 
-	# round-trip: ubah state -> save -> ubah lagi -> load
+	# round-trip: ubah state -> save -> ubah lagi -> load (slot aktif = 2)
 	GameManager.coins = 1234
 	GameManager.bag.clear()
 	GameManager.add_item("fish_waderes", 7)
@@ -306,77 +330,87 @@ func _test_save(fails: Array[String]) -> void:
 	if GameManager.item_count("bait_bobber") != 0:
 		fails.append("load harus menimpa tas lama, bukan menambah")
 
-	# [F5] simpan manual + toast
-	GameManager.coins = 777
-	SaveManager._unhandled_input(_press("save_manual"))
-	if int(_read_save().get("coins", -1)) != 777:
-		fails.append("[F5] harus menyimpan koin terbaru")
-	if GameUI.hud.notify_label.text != SaveManager.MSG_SAVED:
-		fails.append("[F5] harus memunculkan toast '%s', dapat '%s'" % [SaveManager.MSG_SAVED, GameUI.hud.notify_label.text])
+	# pindah slot: Mulai Baru di slot 1 tidak menimpa slot 2
+	if not SaveManager.new_game(1):
+		fails.append("new_game(1) harus berhasil")
+	if GameManager.coins != GameManager.START_COINS:
+		fails.append("new_game harus reset koin ke start kit, dapat %d" % GameManager.coins)
+	if SaveManager.active_slot != 1:
+		fails.append("new_game(1) harus mengaktifkan slot 1")
+	if int(_read_slot(2).get("coins", -1)) != 1234:
+		fails.append("slot 2 harus tetap 1234 setelah slot 1 dibuat")
+	if int(_read_slot(2).get("coins", -1)) == int(_read_slot(1).get("coins", -1)):
+		fails.append("slot 1 dan slot 2 tidak boleh berbagi isi yang sama")
+	# Lanjut slot 2 memuat state slot 2
+	if not SaveManager.continue_game(2):
+		fails.append("continue_game(2) harus berhasil")
+	if GameManager.coins != 1234:
+		fails.append("continue_game(2) harus memuat koin slot 2, dapat %d" % GameManager.coins)
+	if SaveManager.active_slot != 2:
+		fails.append("continue_game harus mengaktifkan slot 2")
+	if SaveManager.continue_game(3):
+		fails.append("continue_game(3) harus gagal untuk slot kosong")
+	if SaveManager.active_slot != 2:
+		fails.append("continue_game slot kosong tidak boleh mengubah slot aktif")
+	# save_game tanpa slot aktif ditolak & tidak menulis file
+	SaveManager.set_active_slot(0)
+	GameManager.coins = 555
+	if SaveManager.save_game(false):
+		fails.append("save_game tanpa slot aktif harus gagal")
+	if int(_read_slot(2).get("coins", -1)) != 1234:
+		fails.append("save_game tanpa slot aktif tidak boleh menulis slot mana pun")
+	SaveManager.set_active_slot(2)
 
-	# [F9] ditolak saat mancing / UI terbuka (state tidak berubah), lalu boleh saat senggang
+	# autosave: perubahan state ditandai dirty lalu ditulis sekali per frame ke slot aktif
 	SaveManager.save_game(false)
-	GameManager.coins = 99
-	GameManager.fishing_active = true
-	SaveManager._unhandled_input(_press("load_manual"))
-	if GameManager.coins != 99:
-		fails.append("[F9] saat mancing tidak boleh memuat save")
-	if GameUI.hud.notify_label.text != SaveManager.MSG_BUSY:
-		fails.append("[F9] saat mancing harus memberi toast '%s', dapat '%s'" % [SaveManager.MSG_BUSY, GameUI.hud.notify_label.text])
-	GameManager.fishing_active = false
-	GameManager.ui_open = true
-	SaveManager._unhandled_input(_press("load_manual"))
-	if GameManager.coins != 99:
-		fails.append("[F9] saat UI terbuka tidak boleh memuat save")
-	GameManager.ui_open = false
-	SaveManager._unhandled_input(_press("load_manual"))
-	if GameManager.coins != 777:
-		fails.append("[F9] saat senggang harus memuat save, koin %d (harap 777)" % GameManager.coins)
-	if GameUI.hud.notify_label.text != SaveManager.MSG_LOADED:
-		fails.append("[F9] harus memunculkan toast '%s', dapat '%s'" % [SaveManager.MSG_LOADED, GameUI.hud.notify_label.text])
-
-	# autosave: perubahan state ditandai dirty lalu ditulis sekali per frame (_process)
 	SaveManager.autosave_enabled = true
 	SaveManager._dirty = false
+	var slot1_coins_before := int(_read_slot(1).get("coins", -1))
 	GameManager.add_coins(5)
 	if not SaveManager._dirty:
 		fails.append("perubahan koin harus menandai save dirty untuk autosave")
 	SaveManager._process(0.0)
 	if SaveManager._dirty:
 		fails.append("autosave harus menulis saat _process")
-	if int(_read_save().get("coins", -1)) != GameManager.coins:
-		fails.append("autosave harus menulis koin terbaru (%s vs %d)" % [str(_read_save().get("coins")), GameManager.coins])
-	# unlock peta juga memicu autosave (koin 5000 -> unlock map_3)
-	GameManager.coins = 5000
+	if int(_read_slot(2).get("coins", -1)) != GameManager.coins:
+		fails.append("autosave harus menulis koin terbaru ke slot aktif (%s vs %d)" % [str(_read_slot(2).get("coins")), GameManager.coins])
+	if int(_read_slot(1).get("coins", -1)) != slot1_coins_before:
+		fails.append("autosave tidak boleh menyentuh slot lain")
+	# unlock peta juga memicu autosave
+	GameManager.coins = int(DataManager.MAPS["map_3"]["unlock_cost"])
 	GameManager.try_unlock_map("map_3")
 	SaveManager._process(0.0)
-	if not bool((_read_save().get("unlocked_maps", {}) as Dictionary).get("map_3", false)):
+	if not bool((_read_slot(2).get("unlocked_maps", {}) as Dictionary).get("map_3", false)):
 		fails.append("autosave harus menyimpan unlock peta")
 	SaveManager.autosave_enabled = false
 	SaveManager._dirty = false
 
 	# file rusak: JSON invalid -> load gagal, state utuh, file dibackup ke .bak
-	SaveManager.delete_save()
-	_write_text(SaveManager.save_path, "{ ini bukan json")
+	SaveManager.delete_slot(2)
+	# delete_slot menonaktifkan slot aktif; tes tetap mau menguji slot 2.
+	SaveManager.set_active_slot(2)
+	_write_text(SaveManager.slot_path(2), "{ ini bukan json")
 	GameManager.coins = 42
 	if SaveManager.load_game(false):
 		fails.append("load JSON rusak harus gagal")
 	if GameManager.coins != 42:
 		fails.append("load gagal tidak boleh mengubah state")
-	if not FileAccess.file_exists(SaveManager.save_path + SaveManager.BACKUP_SUFFIX):
+	if not FileAccess.file_exists(SaveManager.slot_path(2) + SaveManager.BACKUP_SUFFIX):
 		fails.append("file rusak harus dibackup ke .bak")
 	# versi tak dikenal
-	_write_text(SaveManager.save_path, JSON.stringify({"version": 99, "coins": 10, "bag": [], "active_bait": "", "unlocked_maps": {}}))
+	_write_text(SaveManager.slot_path(2), JSON.stringify({"version": 99, "coins": 10, "bag": [], "active_bait": "", "unlocked_maps": {}}))
 	if SaveManager.load_game(false):
 		fails.append("load versi tak dikenal harus gagal")
 	if GameManager.coins != 42:
 		fails.append("load versi tak dikenal tidak boleh mengubah state")
 	# koin negatif
-	_write_text(SaveManager.save_path, JSON.stringify({"version": 1, "coins": -5, "bag": [], "active_bait": "", "unlocked_maps": {}}))
+	_write_text(SaveManager.slot_path(2), JSON.stringify({"version": 1, "coins": -5, "bag": [], "active_bait": "", "unlocked_maps": {}}))
 	if SaveManager.load_game(false):
 		fails.append("load koin negatif harus gagal")
+	if bool(SaveManager.slot_summary(2).get("valid", true)):
+		fails.append("ringkasan slot rusak harus valid=false")
 	# item asing / umpan tanpa stok / map asing diabaikan, sisanya tetap masuk
-	_write_text(SaveManager.save_path, JSON.stringify({
+	_write_text(SaveManager.slot_path(2), JSON.stringify({
 		"version": 1,
 		"coins": 100,
 		"bag": [{"item_id": "item_ngawur", "quantity": 3}, {"item_id": "fish_waderes", "quantity": 2}],
@@ -397,29 +431,87 @@ func _test_save(fails: Array[String]) -> void:
 		fails.append("map_2 harus terbuka dari save")
 	if GameManager.unlocked_maps.has("map_99"):
 		fails.append("map asing tidak boleh masuk unlocked_maps")
-	if not FileAccess.file_exists(SaveManager.save_path + SaveManager.BACKUP_SUFFIX):
+	if not FileAccess.file_exists(SaveManager.slot_path(2) + SaveManager.BACKUP_SUFFIX):
 		fails.append("save rusak sebelumnya harus tetap ada backup-nya")
 
-	# keluar game: NOTIFICATION_WM_CLOSE_REQUEST menyimpan state terakhir
+	# keluar game: NOTIFICATION_WM_CLOSE_REQUEST menyimpan state terakhir ke slot aktif
 	SaveManager.save_on_exit = true
 	GameManager.coins = 321
 	SaveManager._notification(NOTIFICATION_WM_CLOSE_REQUEST)
-	if int(_read_save().get("coins", -1)) != 321:
+	if int(_read_slot(2).get("coins", -1)) != 321:
 		fails.append("close request harus menyimpan state terakhir")
 	SaveManager.save_on_exit = false
-	SaveManager.delete_save()
-	if SaveManager.has_save():
-		fails.append("delete_save harus membersihkan file tes")
-	# tinggalkan state start kit yang bersih + HUD sinkron untuk tes-tes berikutnya
+
+	# delete_slot membersihkan file + .bak + .tmp slot itu saja (slot 1 tetap)
+	if not SaveManager.slot_exists(1):
+		fails.append("slot 1 harus tetap ada sebelum delete_slot(2)")
+	SaveManager.delete_slot(2)
+	if SaveManager.slot_exists(2) or FileAccess.file_exists(SaveManager.slot_path(2) + SaveManager.BACKUP_SUFFIX):
+		fails.append("delete_slot harus membersihkan file + backup slot 2")
+	if not SaveManager.slot_exists(1):
+		fails.append("delete_slot(2) tidak boleh menghapus slot 1")
+
+	# profile: nilai aneh di-clamp ke 1..SLOT_COUNT
+	var cfg := ConfigFile.new()
+	cfg.set_value("profile", "last_slot", 99)
+	cfg.save(SaveManager.profile_path)
+	if SaveManager.last_slot() != SaveManager.SLOT_COUNT:
+		fails.append("last_slot harus di-clamp ke %d, dapat %d" % [SaveManager.SLOT_COUNT, SaveManager.last_slot()])
+	cfg = ConfigFile.new()
+	cfg.set_value("profile", "last_slot", -4)
+	cfg.save(SaveManager.profile_path)
+	if SaveManager.last_slot() != 1:
+		fails.append("last_slot negatif harus di-clamp ke 1, dapat %d" % SaveManager.last_slot())
+
+	# migrasi sekali: save lama (user://save.json) -> slot 1
+	for i in range(1, SaveManager.SLOT_COUNT + 1):
+		SaveManager.delete_slot(i)
+	SaveManager.set_active_slot(0)
+	_write_text(SaveManager.legacy_path, JSON.stringify({
+		"version": 1, "coins": 88, "bag": [],
+		"active_bait": "", "unlocked_maps": {"map_1": true},
+	}))
+	SaveManager._migrate_legacy_save()
+	if not FileAccess.file_exists(SaveManager.slot_path(1)):
+		fails.append("migrasi harus memindahkan save lama ke slot 1")
+	elif int(_read_slot(1).get("coins", -1)) != 88:
+		fails.append("isi slot 1 hasil migrasi harus koin 88")
+	if FileAccess.file_exists(SaveManager.legacy_path):
+		fails.append("save lama harus dihapus setelah migrasi")
+	if SaveManager.last_slot() != 1:
+		fails.append("profil hasil migrasi harus menunjuk slot 1")
+	# migrasi tidak boleh menimpa slot 1 yang sudah berisi
+	_write_text(SaveManager.legacy_path, JSON.stringify({
+		"version": 1, "coins": 5, "bag": [],
+		"active_bait": "", "unlocked_maps": {"map_1": true},
+	}))
+	SaveManager._migrate_legacy_save()
+	if int(_read_slot(1).get("coins", -1)) != 88:
+		fails.append("migrasi tidak boleh menimpa slot 1 yang sudah ada")
+
+	# bersihkan semua jejak tes + tinggalkan state start kit yang bersih
+	_clear_test_save()
+	SaveManager.set_active_slot(0)
 	SaveManager.reset_to_new_game()
 
 func _read_save() -> Variant:
-	var f := FileAccess.open(SaveManager.save_path, FileAccess.READ)
+	return _read_slot(SaveManager.active_slot)
+
+func _read_slot(slot: int) -> Variant:
+	var f := FileAccess.open(SaveManager.slot_path(slot), FileAccess.READ)
 	if f == null:
 		return null
 	var text := f.get_as_text()
 	f.close()
 	return JSON.parse_string(text)
+
+## Hapus semua file tes: 3 slot + backup, profile, dan save legacy tes.
+func _clear_test_save() -> void:
+	for i in range(1, SaveManager.SLOT_COUNT + 1):
+		SaveManager.delete_slot(i)
+	for path in [SaveManager.profile_path, SaveManager.legacy_path]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 func _write_text(path: String, text: String) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -710,12 +802,22 @@ func _test_menu(fails: Array[String]) -> void:
 			fails.append("tab pertama bantuan harus Dasar")
 		if last_tab_btn == null or last_tab_btn.text != "Kontrol":
 			fails.append("tab terakhir bantuan harus Kontrol")
+	# Harga loket di teks tutorial dibaca dari DataManager (format ribuan pakai titik).
+	var fmt_coins := func(n: int) -> String:
+		var s := str(maxi(n, 0))
+		var out := ""
+		while s.length() > 3:
+			out = "." + s.substr(s.length() - 3) + out
+			s = s.substr(0, s.length() - 3)
+		return s + out
 	var tutorial_tokens := {
 		MenuUI.HELP_TAB_TUTORIAL: ["[F]", "!"],
 		MenuUI.HELP_TAB_BASICS: ["[WASD]", "[F]", "[B]", "[Esc]", "[X]"],
 		MenuUI.HELP_TAB_BAG: ["[B]", "[E]", "Buang 1"],
 		MenuUI.HELP_TAB_SHOP: ["[Q]", "[R]", "[-]", "[+]", "[Enter]", "[F]", "[Esc]"],
-		MenuUI.HELP_TAB_UNLOCK: ["[F]", "2.000", "5.000"],
+		MenuUI.HELP_TAB_UNLOCK: ["[F]",
+			fmt_coins.call(int(DataManager.MAPS["map_2"]["unlock_cost"])),
+			fmt_coins.call(int(DataManager.MAPS["map_3"]["unlock_cost"]))],
 	}
 	var tutorial_state_before := {
 		"coins": GameManager.coins,
@@ -822,7 +924,7 @@ func _test_menu(fails: Array[String]) -> void:
 		if demo_c != null and demo_c.is_running():
 			fails.append("animasi tutorial '%s' harus berhenti saat panel bantuan ditutup" % str(tab_v))
 
-	# menu jeda tidak lagi punya tombol/status Simpan (autosave & shortcut F5 tetap jalan)
+	# menu jeda tidak lagi punya tombol/status Simpan (autosave ke slot aktif tetap jalan)
 	SaveManager.save_on_exit = false
 	SaveManager.autosave_enabled = false
 
@@ -839,20 +941,27 @@ func _test_menu(fails: Array[String]) -> void:
 	if MenuUI.is_open() or tree.paused:
 		fails.append("MenuUI.close() harus menutup + unpause")
 
-	# Keluar: simpan dulu; quit_allowed=false supaya tes tidak ikut keluar
-	SaveManager.delete_save()
+	# Keluar: simpan dulu ke slot aktif; quit_allowed=false supaya tes tidak ikut keluar
+	# (delete_slot menonaktifkan slot aktif, jadi slot 3 dipilih ulang setelah dihapus)
+	SaveManager.delete_slot(3)
+	SaveManager.set_active_slot(3)
 	GameManager.coins = 4321
 	MenuUI.open()
 	MenuUI.quit_allowed = false
 	MenuUI.quit_game()
 	var saved_quit = _read_save()
 	if typeof(saved_quit) != TYPE_DICTIONARY or int(saved_quit.get("coins", -1)) != 4321:
-		fails.append("quit_game harus menyimpan state terakhir (koin 4321)")
+		fails.append("quit_game harus menyimpan state terakhir (koin 4321) ke slot aktif")
+	if not SaveManager.slot_exists(3):
+		fails.append("quit_game harus menulis slot aktif (3)")
+	if SaveManager.slot_exists(1) or SaveManager.slot_exists(2):
+		fails.append("quit_game tidak boleh menulis slot lain")
 	MenuUI.quit_allowed = true
 	MenuUI.close()
 
 	# Kembali ke Home: simpan dulu, tutup menu + unpause; change_scene_allowed=false (tes)
-	SaveManager.delete_save()
+	SaveManager.delete_slot(3)
+	SaveManager.set_active_slot(3)
 	GameManager.coins = 1234
 	MenuUI.open()
 	MenuUI.change_scene_allowed = false
@@ -865,7 +974,8 @@ func _test_menu(fails: Array[String]) -> void:
 	MenuUI.change_scene_allowed = true
 
 	# bersihkan state supaya tes berikutnya mulai dari start kit
-	SaveManager.delete_save()
+	_clear_test_save()
+	SaveManager.set_active_slot(0)
 	SettingsManager.reset_defaults()
 	SettingsManager.delete_settings_file()
 	SaveManager.reset_to_new_game()
@@ -963,26 +1073,144 @@ func _test_home(fails: Array[String]) -> void:
 			if pb_normal.border_color == focus_sb.border_color and pb_normal.border_width_left >= focus_sb.border_width_left:
 				fails.append("border PrimaryButton normal tidak boleh sama dengan focus (biar tidak 2 tombol tampak ter-highlight)")
 
-	# tanpa progress: Lanjut nonaktif
-	SaveManager.delete_save()
-	SaveManager.has_progress = false
+	# --- slot save (Revisi 32): pop-up pilih slot, bukan bar di dalam panel menu ---
+	var content_node := home.get_node_or_null("UI/Root/MenuArea/MenuPanel/Margin/Content")
+	if content_node != null and content_node.get_node_or_null("SlotBar") != null:
+		fails.append("bar slot tidak boleh ada di dalam panel menu Home (pakai pop-up)")
+	if home.get_node_or_null("%SlotPicker") == null or home._slot_picker == null:
+		fails.append("Home harus punya pop-up SlotPicker")
+	if home._slot_picker_buttons.size() != 3:
+		fails.append("pop-up slot harus punya 3 tombol slot, dapat %d" % home._slot_picker_buttons.size())
+	if home._slot_names.size() != 3 or home._slot_name_edits.size() != 3 or home._slot_details.size() != 3 \
+			or home._slot_coins.size() != 3 or home._slot_playtimes.size() != 3 or home._slot_deletes.size() != 3:
+		fails.append("tiap baris slot harus punya nama (label + input), detail, koin, waktu main, dan tombol hapus")
+	if home.get("_slot_metas") != null or home.get("_slot_chevrons") != null:
+		fails.append("field baris lama (_slot_metas/_slot_chevrons) harus sudah dihapus")
+	# ikon koin & jam sama besar (24 px), teks koin & waktu main sama ukuran (18) biar seimbang
+	var coin_icon := home._slot_picker_buttons[0].get_node_or_null("RowMargin/Row/Stats/CoinRow/CoinIcon") as TextureRect
+	var time_icon := home._slot_picker_buttons[0].get_node_or_null("RowMargin/Row/Stats/TimeRow/TimeIcon") as Control
+	if coin_icon == null or time_icon == null:
+		fails.append("baris slot harus punya ikon koin + ikon jam")
+	else:
+		if coin_icon.custom_minimum_size != Vector2(24, 24) or time_icon.custom_minimum_size != Vector2(24, 24):
+			fails.append("ikon koin & jam harus sama besar 24x24, dapat %s / %s" % [
+				str(coin_icon.custom_minimum_size), str(time_icon.custom_minimum_size)])
+		if coin_icon.texture == null or coin_icon.texture.get_size() != Vector2(6, 6):
+			fails.append("ikon koin harus di-crop ke gambar koin (6x6) supaya tidak kecil di kotak 24x24, dapat %s" % (
+				str(coin_icon.texture.get_size()) if coin_icon.texture != null else "null"))
+	var coin_fs: int = home._slot_coins[0].get_theme_font_size("font_size")
+	var time_fs: int = home._slot_playtimes[0].get_theme_font_size("font_size")
+	if coin_fs != time_fs:
+		fails.append("ukuran font koin & waktu main harus sama, dapat %d vs %d" % [coin_fs, time_fs])
+	if coin_fs < 18:
+		fails.append("font koin & waktu main minimal 18, dapat %d" % coin_fs)
+	# kolom tombol hapus lebarnya tetap walau tombolnya disembunyikan, supaya ikon koin
+	# & jam di slot kosong tetap sejajar dengan slot berisi
+	var del_col := home._slot_picker_buttons[2].get_node_or_null("RowMargin/Row/DelCol") as Control
+	if del_col == null or del_col.custom_minimum_size.x < 26.0:
+		fails.append("DelCol harus punya lebar minimum 26 supaya kolom ikon tidak bergeser saat tombol hapus hilang")
+	if home._picker_subtitle == null or home._slot_picker_title == null:
+		fails.append("pop-up slot harus punya judul + subjudul")
+	if home._slot_picker.visible:
+		fails.append("pop-up slot harus tertutup saat Home dibuka")
+	if (home._buttons["Mulai Baru"] as Button).disabled:
+		fails.append("Mulai Baru harus selalu aktif")
+	# tanpa save: Lanjut nonaktif, info mengajak Mulai Baru
+	_clear_test_save()
+	SaveManager.set_active_slot(0)
 	home._refresh_save_info()
 	if not (home._buttons["Lanjut"] as Button).disabled:
-		fails.append("Lanjut harus nonaktif kalau belum ada progress")
-	# ada progress: Lanjut aktif + info koin
+		fails.append("Lanjut harus nonaktif kalau belum ada save valid")
+	if not home._save_info.text.contains("Mulai Baru"):
+		fails.append("info Home tanpa save harus mengajak Mulai Baru, dapat '%s'" % home._save_info.text)
+
+	# slot 1 berisi koin 777 + saved_at tetap -> Lanjut aktif + info slot + tanggal
+	SaveManager.new_game(1)
 	GameManager.coins = 777
 	SaveManager.save_game(false)
+	var played_at := 1766400000
+	var d1 = _read_slot(1)
+	if typeof(d1) != TYPE_DICTIONARY:
+		fails.append("slot 1 harus berupa JSON object")
+	else:
+		d1["saved_at"] = played_at
+		_write_text(SaveManager.slot_path(1), JSON.stringify(d1, "\t"))
+	if int(SaveManager.slot_summary(1).get("saved_at", 0)) != played_at:
+		fails.append("slot_summary harus mengembalikan saved_at %d, dapat %d" % [played_at, int(SaveManager.slot_summary(1).get("saved_at", 0))])
 	home._refresh_save_info()
 	if (home._buttons["Lanjut"] as Button).disabled:
-		fails.append("Lanjut harus aktif kalau sudah ada progress")
-	if not home._save_info.text.contains("777"):
-		fails.append("info save di Home harus menampilkan koin terbaru")
+		fails.append("Lanjut harus aktif kalau ada slot berisi")
+	if not home._save_info.text.contains("Slot 1") or not home._save_info.text.contains("777"):
+		fails.append("info Home harus menampilkan slot terakhir (Slot 1, 777), dapat '%s'" % home._save_info.text)
+	var played_text: String = home._format_played_at(played_at)
+	if played_text.length() != 16 or not home._save_info.text.contains(played_text):
+		fails.append("info Home harus memuat tanggal main '%s', dapat '%s'" % [played_text, home._save_info.text])
 
-	# navigasi keyboard Home: semua panah pindah fokus antar tombol (satu langkah,
-	# lewati disabled, clamp di ujung), Enter menjalankan tombol
+	# Lanjut -> pop-up: slot 1 berisi (koin + tanggal), slot 2/3 kosong & nonaktif
+	(home._buttons["Lanjut"] as Button).pressed.emit()
+	if not home._slot_picker.visible:
+		fails.append("Lanjut harus membuka pop-up pilih slot")
+	if not home._slot_picker_title.text.contains("Lanjut"):
+		fails.append("judul pop-up mode Lanjut harus memuat 'Lanjut', dapat '%s'" % home._slot_picker_title.text)
+	if not home._picker_subtitle.text.contains("dilanjutkan"):
+		fails.append("subjudul pop-up Lanjut harus mengajak melanjutkan save, dapat '%s'" % home._picker_subtitle.text)
+	var pick1: Button = home._slot_picker_buttons[0]
+	var pick2: Button = home._slot_picker_buttons[1]
+	var pick3: Button = home._slot_picker_buttons[2]
+	if pick1.disabled or not home._slot_row_text(0).contains("777") or not home._slot_row_text(0).contains(played_text):
+		fails.append("baris Slot 1 di pop-up Lanjut harus aktif + koin 777 + tanggal '%s', dapat '%s'" % [played_text, home._slot_row_text(0)])
+	if not home._slot_row_text(0).contains("Slot 1"):
+		fails.append("baris slot harus menampilkan judul 'Slot 1', dapat '%s'" % home._slot_row_text(0))
+	if home.get("_slot_chevrons") != null:
+		fails.append("panah '>' lama harus sudah diganti tombol hapus")
+	if not home._slot_deletes[0].visible:
+		fails.append("baris slot berisi harus menampilkan ikon hapus")
+	if home._slot_deletes[1].visible:
+		fails.append("ikon hapus harus disembunyikan di slot kosong")
+	if not pick2.disabled or not home._slot_row_text(1).contains("Kosong"):
+		fails.append("slot kosong harus nonaktif + 'Kosong' di pop-up Lanjut, dapat '%s'" % home._slot_row_text(1))
+	if not home._slot_row_text(0).contains("0 mnt"):
+		fails.append("baris slot baru harus menampilkan waktu main 0 mnt, dapat '%s'" % home._slot_row_text(0))
+	if not pick3.disabled:
+		fails.append("slot 3 kosong harus nonaktif di pop-up Lanjut")
+	# navigasi pop-up: panah hanya lewat slot enabled lalu Batal
+	if get_viewport().gui_get_focus_owner() != pick1:
+		fails.append("fokus awal pop-up Lanjut harus di slot valid (Slot 1)")
+	home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_cancel:
+		fails.append("panah bawah di pop-up harus melewati slot nonaktif ke Batal")
+	home._input(_press("ui_up"))
+	if get_viewport().gui_get_focus_owner() != pick1:
+		fails.append("panah atas di pop-up harus balik ke slot enabled terakhir (Slot 1)")
+	# Esc menutup pop-up tanpa memuat apa pun, fokus balik ke Lanjut
+	home._input(_press("cancel_fishing"))
+	if home._slot_picker.visible:
+		fails.append("[Esc] harus menutup pop-up pilih slot")
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("fokus harus balik ke Lanjut setelah pop-up ditutup")
+	if GameManager.coins != 777:
+		fails.append("menutup pop-up tidak boleh mengubah state")
+
+	# Lanjut: pilih slot 2 (koin 321) lewat pop-up -> state termuat, slot aktif 2
+	SaveManager.new_game(2)
+	GameManager.coins = 321
+	SaveManager.save_game(false)
+	SaveManager.set_active_slot(1)
+	home._refresh_save_info()
+	(home._buttons["Lanjut"] as Button).pressed.emit()
+	home._slot_picker_buttons[1].pressed.emit()
+	if home._slot_picker.visible:
+		fails.append("memilih slot Lanjut harus menutup pop-up")
+	if GameManager.coins != 321:
+		fails.append("Lanjut slot 2 harus memuat koin 321, dapat %d" % GameManager.coins)
+	if SaveManager.active_slot != 2:
+		fails.append("Lanjut slot 2 harus mengaktifkan slot 2, dapat %d" % SaveManager.active_slot)
+
+	# navigasi keyboard Home: 5 tombol menu (satu langkah, lewati disabled, clamp di ujung),
+	# Enter menjalankan tombol
 	home._focus_default()
 	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
-		fails.append("fokus awal Home harus di tombol Lanjut saat ada progress")
+		fails.append("fokus awal Home harus di tombol Lanjut saat ada save")
 	home._input(_press("ui_left"))
 	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
 		fails.append("panah kiri di tombol pertama Home harus clamp")
@@ -1009,15 +1237,14 @@ func _test_home(fails: Array[String]) -> void:
 		home._input(_press("ui_right"))
 	if get_viewport().gui_get_focus_owner() != home._buttons["Keluar"]:
 		fails.append("panah kanan berulang di Home harus clamp di Keluar")
-	SaveManager.has_progress = false
-	home._refresh_save_info()
+	# Lanjut disabled (belum ada save): navigasi melewatinya
+	home._buttons["Lanjut"].disabled = true
 	home._focus_default()
 	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
 		fails.append("fokus awal Home harus melewati Lanjut yang disabled")
 	home._input(_press("ui_up"))
 	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
 		fails.append("panah atas di Home harus melewati Lanjut yang disabled")
-	SaveManager.save_game(false)
 	home._refresh_save_info()
 	home._focus_default()
 	home._input(_press("ui_down"))
@@ -1109,39 +1336,238 @@ func _test_home(fails: Array[String]) -> void:
 	if lanjut_btn.get_theme_stylebox("hover") == lanjut_btn.get_theme_stylebox("normal"):
 		fails.append("style hover Lanjut harus kembali setelah mouse bergerak")
 
-	# Mulai Baru: baru reset setelah konfirmasi; batal dialog balik fokus ke Mulai Baru
+	# Mulai Baru -> pop-up semua slot aktif; pilih slot kosong (3) langsung mulai tanpa konfirmasi
+	GameManager.coins = 111
+	(home._buttons["Mulai Baru"] as Button).pressed.emit()
+	if not home._slot_picker.visible:
+		fails.append("Mulai Baru harus membuka pop-up pilih slot")
+	if not home._slot_picker_title.text.contains("Mulai Baru"):
+		fails.append("judul pop-up mode Mulai Baru harus memuat 'Mulai Baru', dapat '%s'" % home._slot_picker_title.text)
+	if not home._picker_subtitle.text.contains("game baru"):
+		fails.append("subjudul pop-up Mulai Baru harus menyebut game baru, dapat '%s'" % home._picker_subtitle.text)
+	for i in 3:
+		if home._slot_picker_buttons[i].disabled:
+			fails.append("semua slot harus aktif di pop-up Mulai Baru (slot %d)" % (i + 1))
+	if not home._slot_row_text(2).contains("Kosong"):
+		fails.append("slot 3 kosong harus bertulis 'Kosong', dapat '%s'" % home._slot_row_text(2))
+	if not home._slot_row_text(0).contains("777") or not home._slot_row_text(1).contains("321"):
+		fails.append("pop-up Mulai Baru harus menampilkan koin slot berisi")
+	if home._slot_picker_buttons[2].disabled:
+		fails.append("slot kosong harus tetap bisa dipilih di mode Mulai Baru")
+	if home._slot_deletes[2].visible:
+		fails.append("slot kosong tidak boleh punya ikon hapus walau mode Mulai Baru")
+	home._slot_picker_buttons[2].pressed.emit()
+	if home._slot_picker.visible:
+		fails.append("memilih slot di Mulai Baru harus menutup pop-up")
+	if home._confirm_dialog.visible:
+		fails.append("Mulai Baru di slot kosong tidak perlu dialog konfirmasi")
+	if GameManager.coins != GameManager.START_COINS:
+		fails.append("Mulai Baru harus reset koin ke %d, dapat %d" % [GameManager.START_COINS, GameManager.coins])
+	if SaveManager.active_slot != 3:
+		fails.append("Mulai Baru slot 3 harus mengaktifkan slot 3, dapat %d" % SaveManager.active_slot)
+	if not bool(SaveManager.slot_summary(3).get("valid", false)):
+		fails.append("Mulai Baru harus menulis slot 3 yang valid")
+	if int(SaveManager.slot_summary(3).get("coins", -1)) != GameManager.START_COINS:
+		fails.append("slot 3 harus berisi start kit")
+	if int(SaveManager.slot_summary(1).get("coins", -1)) != 777 or int(SaveManager.slot_summary(2).get("coins", -1)) != 321:
+		fails.append("Mulai Baru di slot 3 tidak boleh menimpa slot 1/2")
+	if SaveManager.last_slot() != 3:
+		fails.append("profile harus mengingat slot terakhir (3), dapat %d" % SaveManager.last_slot())
+	# siapkan slot 3 = 60 buat uji konfirmasi & Lanjut berikutnya
+	GameManager.coins = 60
+	SaveManager.save_game(false)
+	home._refresh_save_info()
+	if (home._buttons["Lanjut"] as Button).disabled:
+		fails.append("Lanjut harus aktif setelah ada save")
+
+	# Mulai Baru -> pilih slot 2 (berisi 321): minta konfirmasi dulu; batal tidak menimpa
 	GameManager.coins = 999
-	home._buttons["Mulai Baru"].pressed.emit()
+	(home._buttons["Mulai Baru"] as Button).pressed.emit()
+	home._slot_picker_buttons[1].pressed.emit()
+	if home._slot_picker.visible:
+		fails.append("memilih slot berisi harus menutup pop-up sebelum konfirmasi")
+	if not home._confirm_dialog.visible:
+		fails.append("Mulai Baru di slot berisi harus minta konfirmasi")
 	if GameManager.coins != 999:
 		fails.append("Mulai Baru tidak boleh reset sebelum konfirmasi")
+	if not home._confirm_dialog.dialog_text.contains("Slot 2") or not home._confirm_dialog.dialog_text.contains("321"):
+		fails.append("dialog konfirmasi harus menyebut Slot 2 & koin 321, dapat '%s'" % home._confirm_dialog.dialog_text)
 	home._confirm_dialog.hide()
 	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
 		fails.append("fokus Home harus balik ke Mulai Baru setelah dialog dibatalkan")
-	home._buttons["Mulai Baru"].pressed.emit()
+	if int(SaveManager.slot_summary(2).get("coins", -1)) != 321:
+		fails.append("batal konfirmasi tidak boleh menimpa slot 2")
+	(home._buttons["Mulai Baru"] as Button).pressed.emit()
+	home._slot_picker_buttons[1].pressed.emit()
 	home._on_new_game_confirmed()
 	home._confirm_dialog.hide()
 	if GameManager.coins != GameManager.START_COINS:
 		fails.append("Mulai Baru (konfirmasi) harus reset koin ke %d, dapat %d" % [GameManager.START_COINS, GameManager.coins])
-	if not SaveManager.has_progress:
-		fails.append("setelah Mulai Baru, progress harus dianggap ada")
-	if _read_save() == null:
-		fails.append("Mulai Baru harus menulis save baru")
+	if SaveManager.active_slot != 2:
+		fails.append("Mulai Baru (konfirmasi) harus mengaktifkan slot 2, dapat %d" % SaveManager.active_slot)
+	if int(SaveManager.slot_summary(2).get("coins", -1)) != GameManager.START_COINS:
+		fails.append("Mulai Baru (konfirmasi) harus menulis ulang slot 2")
+	if int(SaveManager.slot_summary(1).get("coins", -1)) != 777 or int(SaveManager.slot_summary(3).get("coins", -1)) != 60:
+		fails.append("Mulai Baru di slot 2 tidak boleh menimpa slot 1/3")
 
-	# Lanjut lewat Enter: tidak reset state, dan tidak error walau aksi mengganti scene
-	GameManager.coins = 321
-	home._focus_default()
-	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
-		fails.append("fokus Home harus di Lanjut sebelum tes Enter Lanjut")
+	# Lanjut lewat keyboard: fokus default pop-up = slot terakhir dipakai (slot 2),
+	# panah bawah ke slot 3, Enter memuat slot 3
+	(home._buttons["Lanjut"] as Button).pressed.emit()
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_buttons[1]:
+		fails.append("fokus awal pop-up Lanjut harus di slot terakhir dipakai (Slot 2)")
+	home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_buttons[2]:
+		fails.append("panah bawah di pop-up harus pindah ke Slot 3")
+	home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_cancel:
+		fails.append("panah bawah di slot terakhir pop-up harus pindah ke Batal")
+	home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_cancel:
+		fails.append("panah bawah di Batal harus clamp")
+	home._input(_press("ui_up"))
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_buttons[2]:
+		fails.append("panah atas dari Batal harus balik ke Slot 3")
 	home._input(_press("ui_accept"))
-	if GameManager.coins != 321:
-		fails.append("Lanjut tidak boleh mereset state")
+	if home._slot_picker.visible:
+		fails.append("Enter di slot pop-up harus menutup pop-up")
+	if GameManager.coins != 60:
+		fails.append("Lanjut slot 3 harus memuat koin 60, dapat %d" % GameManager.coins)
+	if SaveManager.active_slot != 3:
+		fails.append("Lanjut slot 3 harus mengaktifkan slot 3, dapat %d" % SaveManager.active_slot)
 
-	# Keluar dari Home: simpan, tidak benar-benar quit
+	# Keluar dari Home: simpan ke slot aktif (3), tidak benar-benar quit
 	GameManager.coins = 654
 	home.quit_game()
 	var saved = _read_save()
 	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 654:
 		fails.append("Keluar dari Home harus menyimpan state terakhir (koin 654)")
+	if int(SaveManager.slot_summary(1).get("coins", -1)) != 777 or int(SaveManager.slot_summary(2).get("coins", -1)) != GameManager.START_COINS:
+		fails.append("Keluar dari Home tidak boleh menimpa slot lain")
+
+	# --- Revisi 35: nama slot (bisa diganti), waktu main, ikon hapus ---
+	if home._format_playtime(0) != "0 mnt" or home._format_playtime(45) != "45 dtk" \
+			or home._format_playtime(600) != "10 mnt" or home._format_playtime(5400) != "1 jam 30 mnt":
+		fails.append("format waktu main salah: '%s' '%s' '%s' '%s'" % [
+			home._format_playtime(0), home._format_playtime(45), home._format_playtime(600), home._format_playtime(5400)])
+	if home._slot_names[0].mouse_filter != Control.MOUSE_FILTER_STOP:
+		fails.append("nama slot berisi harus bisa diklik (mouse_filter STOP)")
+	# waktu main slot aktif ikut tersimpan + tampil di baris
+	SaveManager.add_play_time(5400.0)
+	SaveManager.save_game(false)
+	if int(_read_slot(3).get("play_seconds", -1)) != 5400:
+		fails.append("play_seconds slot aktif harus tersimpan 5400, dapat %s" % str(_read_slot(3).get("play_seconds")))
+	if int(SaveManager.slot_summary(3).get("play_seconds", -1)) != 5400:
+		fails.append("slot_summary harus mengembalikan play_seconds 5400")
+	home._slot_picker.visible = true
+	home._refresh_slot_picker()
+	if not home._slot_row_text(2).contains("1 jam 30 mnt"):
+		fails.append("baris slot 3 harus menampilkan waktu main '1 jam 30 mnt', dapat '%s'" % home._slot_row_text(2))
+	# klik nama -> LineEdit muncul; Esc batal tanpa menyimpan, pop-up tetap terbuka
+	home._slot_picker_buttons[0].grab_focus()
+	var name_click := InputEventMouseButton.new()
+	name_click.button_index = MOUSE_BUTTON_LEFT
+	name_click.pressed = true
+	home._on_slot_name_gui_input(name_click, 0)
+	if home._slot_rename_index != 0 or not home._slot_name_edits[0].visible or home._slot_names[0].visible:
+		fails.append("klik nama slot harus memunculkan input nama (label disembunyikan)")
+	home._slot_name_edits[0].text = "Batal Simpan"
+	home._input(_press("cancel_fishing"))
+	if home._slot_rename_index != -1 or home._slot_name_edits[0].visible or not home._slot_names[0].visible:
+		fails.append("[Esc] saat ganti nama harus membatalkan edit")
+	if not home._slot_picker.visible:
+		fails.append("[Esc] saat ganti nama tidak boleh menutup pop-up")
+	if str(SaveManager.slot_summary(1).get("name", "x")) != "":
+		fails.append("batal ganti nama tidak boleh menyimpan apa pun")
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_buttons[0]:
+		fails.append("fokus harus balik ke baris slot setelah batal ganti nama")
+	# [R] di baris valid membuka input nama; Enter (text_submitted) menyimpan
+	home._input(_press_key(KEY_R))
+	if home._slot_rename_index != 0 or not home._slot_name_edits[0].visible:
+		fails.append("[R] di baris slot valid harus membuka input nama")
+	if home._slot_name_edits[0].text != "" or home._slot_name_edits[0].placeholder_text != "Slot 1":
+		fails.append("input nama slot 1 harus kosong + placeholder 'Slot 1', dapat '%s' / '%s'" % [
+			home._slot_name_edits[0].text, home._slot_name_edits[0].placeholder_text])
+	home._slot_name_edits[0].text = "Mancing Santai"
+	home._slot_name_edits[0].text_submitted.emit("Mancing Santai")
+	if home._slot_rename_index != -1 or home._slot_name_edits[0].visible or not home._slot_names[0].visible:
+		fails.append("Enter di input nama harus menutup mode ganti nama")
+	if home._slot_names[0].text != "Mancing Santai":
+		fails.append("nama slot 1 harus 'Mancing Santai', dapat '%s'" % home._slot_names[0].text)
+	if str(_read_slot(1).get("slot_name", "")) != "Mancing Santai":
+		fails.append("slot_name slot 1 harus tersimpan di JSON, dapat '%s'" % str(_read_slot(1).get("slot_name", "")))
+	if int(_read_slot(1).get("coins", -1)) != 777:
+		fails.append("ganti nama slot non-aktif tidak boleh mengubah koin slot 1")
+	if not home._slot_row_text(0).contains("Mancing Santai"):
+		fails.append("baris slot harus memakai nama kustom, dapat '%s'" % home._slot_row_text(0))
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_buttons[0]:
+		fails.append("fokus harus balik ke baris slot setelah simpan nama")
+	# ganti nama slot aktif (3) -> info Home ikut memakai nama kustom, koin utuh
+	if not SaveManager.rename_slot(3, "Slot Utama"):
+		fails.append("rename_slot(3) harus berhasil")
+	home._refresh_save_info()
+	home._refresh_slot_picker()
+	if not home._save_info.text.contains("Slot Utama") or not home._save_info.text.contains("654"):
+		fails.append("info Home harus memakai nama kustom slot aktif, dapat '%s'" % home._save_info.text)
+	if str(_read_slot(3).get("slot_name", "")) != "Slot Utama" or int(_read_slot(3).get("coins", -1)) != 654:
+		fails.append("ganti nama slot aktif harus tersimpan tanpa mengubah koin")
+	if home._slot_names[2].text != "Slot Utama":
+		fails.append("baris slot 3 harus menampilkan nama 'Slot Utama', dapat '%s'" % home._slot_names[2].text)
+	# nama dipotong 16 karakter, nama kosong = kembali ke "Slot N"
+	if not SaveManager.rename_slot(1, "  12345678901234567890  ") or str(_read_slot(1).get("slot_name", "")) != "1234567890123456":
+		fails.append("nama slot harus dirapikan + dipotong 16 karakter, dapat '%s'" % str(_read_slot(1).get("slot_name", "")))
+	SaveManager.rename_slot(1, "")
+	home._refresh_slot_picker()
+	if home._slot_names[0].text != "Slot 1" or str(_read_slot(1).get("slot_name", "x")) != "":
+		fails.append("nama kosong harus kembali ke 'Slot 1', dapat '%s' / '%s'" % [home._slot_names[0].text, str(_read_slot(1).get("slot_name", "x"))])
+	# ikon hapus: konfirmasi dulu; batal = file utuh
+	home._slot_deletes[1].pressed.emit()
+	if not home._confirm_dialog.visible:
+		fails.append("ikon hapus harus membuka dialog konfirmasi")
+	if home._confirm_dialog.title != "Hapus Slot 2" or home._confirm_dialog.ok_button_text != "Hapus":
+		fails.append("dialog hapus harus berjudul 'Hapus Slot 2' + tombol 'Hapus', dapat '%s' / '%s'" % [
+			home._confirm_dialog.title, home._confirm_dialog.ok_button_text])
+	if not home._confirm_dialog.dialog_text.contains("Slot 2"):
+		fails.append("dialog hapus harus menyebut slot 2, dapat '%s'" % home._confirm_dialog.dialog_text)
+	if home._pending_delete_slot != 2:
+		fails.append("pending delete harus slot 2, dapat %d" % home._pending_delete_slot)
+	home._on_new_game_canceled()
+	home._confirm_dialog.hide()
+	if not SaveManager.slot_exists(2) or int(SaveManager.slot_summary(2).get("coins", -1)) != GameManager.START_COINS:
+		fails.append("batal hapus tidak boleh menghapus slot 2")
+	if not home._slot_picker.visible:
+		fails.append("batal hapus harus membiarkan pop-up slot tetap terbuka")
+	if get_viewport().gui_get_focus_owner() != home._slot_picker_buttons[1]:
+		fails.append("fokus harus balik ke baris slot 2 setelah batal hapus")
+	# OK -> file slot 2 hilang, baris jadi "Kosong", slot lain & slot aktif tidak tersentuh
+	home._slot_deletes[1].pressed.emit()
+	home._on_confirm_dialog_confirmed()
+	home._confirm_dialog.hide()
+	if SaveManager.slot_exists(2):
+		fails.append("OK di dialog hapus harus menghapus file slot 2")
+	if int(SaveManager.slot_summary(1).get("coins", -1)) != 777 or int(SaveManager.slot_summary(3).get("coins", -1)) != 654:
+		fails.append("hapus slot 2 tidak boleh menyentuh slot 1/3")
+	if SaveManager.active_slot != 3:
+		fails.append("hapus slot lain tidak boleh mengubah slot aktif, dapat %d" % SaveManager.active_slot)
+	if not home._slot_row_text(1).contains("Kosong") or home._slot_deletes[1].visible:
+		fails.append("baris slot 2 harus jadi 'Kosong' + ikon hapus hilang, dapat '%s'" % home._slot_row_text(1))
+	if home._slot_names[1].mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		fails.append("nama slot kosong tidak boleh bisa diklik untuk rename")
+	if not home._slot_picker_buttons[1].disabled:
+		fails.append("slot 2 yang dihapus harus nonaktif di pop-up Lanjut")
+	home._slot_deletes[1].pressed.emit()
+	if home._confirm_dialog.visible:
+		fails.append("tombol hapus di slot kosong tidak boleh membuka dialog")
+	# hapus slot aktif (3): slot aktif dinonaktifkan, save berikutnya ditolak, tidak ada tulisan balik
+	home._slot_deletes[2].pressed.emit()
+	home._on_confirm_dialog_confirmed()
+	home._confirm_dialog.hide()
+	if SaveManager.slot_exists(3) or SaveManager.active_slot != 0:
+		fails.append("hapus slot aktif harus menghapus file + menonaktifkan slot aktif, dapat %d" % SaveManager.active_slot)
+	if SaveManager.save_game(false) or SaveManager.slot_exists(3):
+		fails.append("save setelah slot aktif dihapus tidak boleh menulis ulang file slot 3")
+	if (home._buttons["Lanjut"] as Button).disabled or not home._save_info.text.contains("Slot 1"):
+		fails.append("setelah slot aktif dihapus, Home harus jatuh ke slot valid lain (Slot 1), dapat '%s'" % home._save_info.text)
+	home._slot_picker.visible = false
 
 	# HUD & flag pulih saat Home ditutup
 	home.free()
@@ -1263,7 +1689,7 @@ func _test_home(fails: Array[String]) -> void:
 			var seen_walker_fish := false
 			var seen_walker_nibble := false
 			var seen_walker_shop := false
-			var seen_walker_right_pond := false
+			var seen_walker_north_pond := false
 			var seen_fisher_nibble := [false, false]
 			var seen_bobber := false
 			var seen_idler_moved := false
@@ -1279,8 +1705,8 @@ func _test_home(fails: Array[String]) -> void:
 					seen_walker_moved = true
 				if pb.walker.position.distance_to(Vector2(248, 168)) < 4.0:
 					seen_walker_shop = true
-				if pb.walker.position.distance_to(Vector2(728, 440)) < 4.0:
-					seen_walker_right_pond = true
+				if pb.walker.position.distance_to(Vector2(472, 152)) < 4.0:
+					seen_walker_north_pond = true
 				if pb.walker.mode == pb.walker.Mode.FISH:
 					seen_walker_fish = true
 					if pb.walker.fish_phase == pb.walker.FishPhase.NIBBLE:
@@ -1302,10 +1728,10 @@ func _test_home(fails: Array[String]) -> void:
 				fails.append("walker Home harus mampir ke depan toko")
 			if not seen_walker_fish or not seen_walker_nibble:
 				fails.append("walker Home harus mancing sampai tanda !")
-			if not seen_walker_right_pond:
-				fails.append("walker Home harus sampai kolam kanan-bawah")
+			if not seen_walker_north_pond:
+				fails.append("walker Home harus sampai bibir utara kolam kiri")
 			if not seen_fisher_nibble[0] or not seen_fisher_nibble[1]:
-				fails.append("2 pemancing diam Home harus mancing di kedua kolam")
+				fails.append("2 pemancing diam Home harus mancing di kolam kiri")
 			if not seen_bobber:
 				fails.append("aktor mancing Home harus menampilkan pelampung")
 			if not seen_idler_moved:
@@ -1349,8 +1775,8 @@ func _test_home(fails: Array[String]) -> void:
 		fails.append("Home background harus memulihkan HUD & home_mode saat ditutup")
 
 	# bersihkan state
-	SaveManager.delete_save()
-	SaveManager.has_progress = false
+	_clear_test_save()
+	SaveManager.set_active_slot(0)
 	SaveManager.reset_to_new_game()
 
 ## True kalau titik kena air, tile collision (Ground/Decor/Decor2), atau StaticBody2D map.
@@ -1669,6 +2095,9 @@ func _run_interactive() -> void:
 	if gui.bag.get("_wealth_label") != null:
 		fails.append("label Kekayaan harus dihapus dari profil tas")
 <<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> 6a6e799027bb5547b4a458a1a4425afc5298b349
 	if gui.bag.get("_bait_rows") != null or gui.bag.get("_slot_badges") != null or gui.bag.get("_detail_hint") != null:
 		fails.append("sisa UI tas lama (baris umpan/badge E/hint detail) harus dihapus")
 	if gui.bag._card.position != gui.bag.CARD_POS or gui.bag._card.size != gui.bag.CARD_SIZE:
@@ -1697,13 +2126,22 @@ func _run_interactive() -> void:
 	gui.bag._refresh()
 	if gui.bag._bait_label.text != "Umpan: Bobber" or not gui.bag._bait_icon.visible or gui.bag._bait_empty.visible:
 		fails.append("baris umpan profil harus menampilkan umpan aktif Bobber, dapat '%s'" % gui.bag._bait_label.text)
+	# HUD kanan: slot umpan berubah jadi ikon umpan aktif + badge jumlah
+	if not hud.slot_icons[1].visible or hud.slot_icons[1].texture != DataManager.item_icon("bait_bobber"):
+		fails.append("slot umpan HUD harus menampilkan ikon umpan aktif")
+	if not hud.slot_counts[1].visible or not hud.slot_counts[1].text.begins_with("x"):
+		fails.append("badge jumlah umpan HUD harus tampil, dapat '%s'" % hud.slot_counts[1].text)
 	GameManager.toggle_bait("bait_bobber")
 	gui.bag._refresh()
+	if hud.slot_icons[1].visible:
+		fails.append("slot umpan HUD harus kosong setelah umpan dilepas")
 	# UI tas bersih dari hint tombol; hanya tombol aksi yang memuat label shortcut.
 	if _collect_ui_texts(gui.bag, [gui.bag._bait_btn, gui.bag._discard_btn]).contains("["):
 		fails.append("UI tas tidak boleh memuat info tombol berkurung selain label aksi")
 	if gui.bag._discard_btn.text != "Buang 1 [X]":
 		fails.append("tombol buang harus 'Buang 1 [X]', dapat '%s'" % gui.bag._discard_btn.text)
+<<<<<<< HEAD
+=======
 =======
 	if gui.bag._profile_coins.get_theme_font_size("font_size") != 20:
 		fails.append("font angka koin profil harus 20, dapat %d" % gui.bag._profile_coins.get_theme_font_size("font_size"))
@@ -1734,6 +2172,7 @@ func _run_interactive() -> void:
 	if hud.slot_icons[1].visible:
 		fails.append("slot umpan HUD harus kosong setelah umpan dilepas")
 >>>>>>> a5337de34fcec71748c7a6504c43295d313dbcf6
+>>>>>>> 6a6e799027bb5547b4a458a1a4425afc5298b349
 	# tombol Pakai/Lepas di detail: hanya untuk umpan
 	var bobber_idx := GameManager.bag_find("bait_bobber")
 	if bobber_idx >= 0:
@@ -1999,8 +2438,11 @@ func _run_interactive() -> void:
 		fails.append("tombol aksi beli harus 'Beli [Enter]', dapat '%s'" % gui.shop._action_btn.text)
 	if gui.shop._d_meta.text.find("Can") < 0:
 		fails.append("detail umpan harus menampilkan efek (Can -X%%)")
-	if gui.shop._max_qty() != 10:
-		fails.append("maks beli Bobber harus 10 (50 koin / 5), dapat %d" % gui.shop._max_qty())
+	var bobber_price := DataManager.price_of("bait_bobber")
+	var wader_sell := DataManager.sell_price("fish_waderes")
+	var bobber_max := GameManager.coins / bobber_price
+	if gui.shop._max_qty() != bobber_max:
+		fails.append("maks beli Bobber harus %d (50 koin / %d), dapat %d" % [bobber_max, bobber_price, gui.shop._max_qty()])
 	gui.shop._on_plus()
 	if gui.shop._qty != 2:
 		fails.append("tombol + harus menaikkan qty ke 2, dapat %d" % gui.shop._qty)
@@ -2008,12 +2450,13 @@ func _run_interactive() -> void:
 	if gui.shop._qty != 1:
 		fails.append("tombol - harus menurunkan qty ke 1, dapat %d" % gui.shop._qty)
 	gui.shop._on_max_qty()
-	if gui.shop._qty != 10:
-		fails.append("tombol Maks harus mengisi qty ke 10, dapat %d" % gui.shop._qty)
+	if gui.shop._qty != bobber_max:
+		fails.append("tombol Maks harus mengisi qty ke %d, dapat %d" % [bobber_max, gui.shop._qty])
 	gui.shop._qty = 5
 	gui.shop._unhandled_input(_press("shop_action"))
-	if GameManager.coins != 25:
-		fails.append("beli 5 Bobber harus mengurangi koin 25, sisa %d" % GameManager.coins)
+	if GameManager.coins != 50 - 5 * bobber_price:
+		fails.append("beli 5 Bobber harus mengurangi koin %d, sisa %d" % [5 * bobber_price, GameManager.coins])
+	var coins_after_buy := GameManager.coins
 	if GameManager.item_count("bait_bobber") != 5:
 		fails.append("beli 5 Bobber harus menambah 5 stok, dapat %d" % GameManager.item_count("bait_bobber"))
 	if gui.shop._dialogue_label.text != "Mantap, mampir lagi mas!":
@@ -2042,7 +2485,7 @@ func _run_interactive() -> void:
 	if gui.shop._max_qty() != 4:
 		fails.append("maks jual fish_waderes harus 4, dapat %d" % gui.shop._max_qty())
 	gui.shop._on_action()
-	if GameManager.item_count("fish_waderes") != 3 or GameManager.coins != 35:
+	if GameManager.item_count("fish_waderes") != 3 or GameManager.coins != coins_after_buy + wader_sell:
 		fails.append("jual 1 fish_waderes salah: stok %d, koin %d" % [GameManager.item_count("fish_waderes"), GameManager.coins])
 	if gui.shop._dialogue_label.text != "Loh ya boleh lah wong ditawarin.":
 		fails.append("dialog setelah jual salah: '%s'" % gui.shop._dialogue_label.text)
@@ -2051,13 +2494,16 @@ func _run_interactive() -> void:
 	if gui.shop._qty != 3:
 		fails.append("Maks jual sisa fish_waderes harus 3, dapat %d" % gui.shop._qty)
 	gui.shop._on_action()
-	if GameManager.item_count("fish_waderes") != 0 or GameManager.coins != 65:
+	if GameManager.item_count("fish_waderes") != 0 or GameManager.coins != coins_after_buy + 4 * wader_sell:
 		fails.append("jual semua ikan salah: stok %d, koin %d" % [GameManager.item_count("fish_waderes"), GameManager.coins])
 	# dialog transien balik ke default setelah LINE_HOLD_TIME
 	gui.shop._process(gui.shop.LINE_HOLD_TIME + 0.1)
 	if gui.shop._dialogue_label.text != "Selamat datang!":
 		fails.append("dialog harus balik ke default setelah %.1f dtk, dapat '%s'" % [gui.shop.LINE_HOLD_TIME, gui.shop._dialogue_label.text])
-	# koin kurang: rod_pro (1000) tidak bisa dibeli
+	# koin kurang: rod_pro (harga dari DataManager) tidak bisa dibeli
+	var rod_price := DataManager.price_of("rod_pro")
+	if GameManager.coins >= rod_price:
+		fails.append("tes koin kurang butuh koin < harga rod_pro (%d), dapat %d" % [rod_price, GameManager.coins])
 	gui.shop._switch_tab("buy")
 	gui.shop._select("buy", "rod_pro")
 	if not gui.shop._action_btn.disabled or gui.shop._total_label.text != "Koin kurang":
@@ -2067,7 +2513,7 @@ func _run_interactive() -> void:
 	if GameManager.item_count("rod_pro") != 0:
 		fails.append("beli saat koin kurang tidak boleh menambah item (termasuk lewat Enter)")
 	# beli rod_pro -> masuk tas, baris hilang, otomatis jadi rod aktif
-	GameManager.add_coins(935)
+	GameManager.add_coins(rod_price - GameManager.coins)
 	gui.shop._select("buy", "rod_pro")
 	if gui.shop._max_qty() != 1:
 		fails.append("maks beli pancingan harus 1, dapat %d" % gui.shop._max_qty())
@@ -2382,7 +2828,8 @@ func _run_interactive() -> void:
 	# bersihkan sisa file tes save (save pemain asli tidak pernah tersentuh)
 	SaveManager.save_on_exit = false
 	SaveManager.autosave_enabled = false
-	SaveManager.delete_save()
+	_clear_test_save()
+	SaveManager.set_active_slot(0)
 	_finish(fails)
 
 func _collect_ui_texts(node: Node, skip: Array = []) -> String:

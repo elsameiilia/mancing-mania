@@ -3,8 +3,12 @@
 [ext_resource type="Script" uid="uid://hcb6v2ttrkb8" path="res://tools/validate_map.gd" id="1_val"]
 
 <<<<<<< HEAD
+[node name="ValidateMap" type="Node" unique_id=2003161135]
+=======
+<<<<<<< HEAD
 [node name="ValidateMap" type="Node" unique_id=1063828421]
 =======
 [node name="ValidateMap" type="Node" unique_id=2003161135]
 >>>>>>> a5337de34fcec71748c7a6504c43295d313dbcf6
+>>>>>>> 6a6e799027bb5547b4a458a1a4425afc5298b349
 script = ExtResource("1_val")

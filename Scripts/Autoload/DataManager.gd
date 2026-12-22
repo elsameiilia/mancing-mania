@@ -35,23 +35,23 @@ const WEIGHTS := {
 ## Umpan: 1 unit = 1 lemparan (dikonsumsi saat STRIKE_MINIGAME mulai).
 ## trash_mult = pengali bobot Can, rare_mult = pengali bobot Rare & Super Rare.
 const BAITS := {
-	"bait_bobber": {"name": "Bobber", "price": 5, "trash_mult": 0.40, "rare_mult": 1.15, "icon": "res://Assets/Sprites/Tools/bobber-red.png"},
-	"bait_seaweed": {"name": "Seaweed", "price": 12, "trash_mult": 0.20, "rare_mult": 1.35, "icon": "res://Assets/Sprites/Tools/seaweed.png"},
-	"bait_worm": {"name": "Worm", "price": 20, "trash_mult": 0.08, "rare_mult": 1.60, "icon": "res://Assets/Sprites/Tools/worm.png"},
+	"bait_bobber": {"name": "Bobber", "price": 2, "trash_mult": 0.40, "rare_mult": 1.15, "icon": "res://Assets/Sprites/Tools/bobber-red.png"},
+	"bait_seaweed": {"name": "Seaweed", "price": 5, "trash_mult": 0.20, "rare_mult": 1.35, "icon": "res://Assets/Sprites/Tools/seaweed.png"},
+	"bait_worm": {"name": "Worm", "price": 10, "trash_mult": 0.08, "rare_mult": 1.60, "icon": "res://Assets/Sprites/Tools/worm.png"},
 }
 
 ## rod_basic gratis; rod_pro placeholder — ganti harga/nama sesuai kebutuhan.
 const RODS := {
 	"rod_basic": {"name": "Pancingan Dasar", "price": 0, "bar_bonus": 0.0, "icon": "res://Assets/Sprites/Tools/rod-wood.png"},
-	"rod_pro": {"name": "Pancingan Pro", "price": 1000, "bar_bonus": 20.0, "icon": "res://Assets/Sprites/Tools/hook.png"},
+	"rod_pro": {"name": "Pancingan Pro", "price": 150, "bar_bonus": 20.0, "icon": "res://Assets/Sprites/Tools/hook.png"},
 }
 
 const COIN_ICON := "res://Assets/Sprites/Tools/coin.png"
 
 const MAPS := {
 	"map_1": {"name": "Blater River", "unlock_cost": 0},
-	"map_2": {"name": "Mas Edi Blater Fishing Pond", "unlock_cost": 2000},
-	"map_3": {"name": "Blater Sea", "unlock_cost": 5000},
+	"map_2": {"name": "Mas Edi Blater Fishing Pond", "unlock_cost": 200},
+	"map_3": {"name": "Blater Sea", "unlock_cost": 500},
 }
 
 ## Warna placeholder per rarity (dipakai HUD/Bag/Minigame).
