@@ -4,9 +4,11 @@ extends Node2D
 ## Spawn 4 aktor dekorasi dari sprite `Player.tscn` (cuma AnimatedSprite2D; script
 ## Player, fisika, kamera, InteractArea, dan FishingMachine dibuang sebelum masuk
 ## tree) lalu mengatur aktivitasnya:
-## - walker : keliling toko <-> kolam kiri <-> kolam kanan-bawah, mampir mancing.
-## - fisher : 2 pemancing diam di bibir timur kolam (hadap barat, mancing ke kolam).
+## - walker : keliling toko <-> koridor x=9 <-> kolam kiri (bibir barat & utara).
+## - fisher : 2 pemancing diam di bibir timur & utara kolam kiri (mancing ke kolam).
 ## - idler  : mondar-mandir kecil di depan toko.
+## Catatan map baru: area bawah (danau besar / fishing zone 2-3) tidak tersambung
+## jalan kaki dari toko, jadi rute walker sengaja bertahan di pulau atas + kolam kiri.
 ## Semua titik & jalur ada di darat dan TIDAK menembus collision map (air, pohon,
 ## pagar, bangunan toko) — dites di smoke lewat MapMain.is_water_at + collision
 ## tile Decor/Ground + StaticBody2D. Kalau map berubah, tes smoke yang menandai.
@@ -31,20 +33,19 @@ const WALKER_ROUTE := [
 	{"pos": Vector2(248, 168), "act": "idle", "time": 2.5},                        # depan toko
 	{"pos": Vector2(328, 184), "act": "fish", "casts": 1, "face": Vector2.RIGHT},  # bibir barat kolam kiri
 	{"pos": Vector2(328, 248), "act": "walk"},
-	{"pos": Vector2(136, 248), "act": "walk"},
-	{"pos": Vector2(136, 328), "act": "walk"},                                     # jembatan x=8
-	{"pos": Vector2(728, 328), "act": "walk"},
-	{"pos": Vector2(728, 440), "act": "fish", "casts": 1, "face": Vector2.RIGHT},  # bibir barat kolam kanan-bawah
-	{"pos": Vector2(728, 328), "act": "walk"},
-	{"pos": Vector2(136, 328), "act": "walk"},
-	{"pos": Vector2(136, 248), "act": "walk"},
+	{"pos": Vector2(152, 248), "act": "walk"},
+	{"pos": Vector2(152, 56), "act": "walk"},                                     # naik koridor x=9
+	{"pos": Vector2(472, 56), "act": "walk"},                                     # lorong atas (row 3)
+	{"pos": Vector2(472, 152), "act": "fish", "casts": 1, "face": Vector2.DOWN},  # bibir utara kolam kiri
+	{"pos": Vector2(472, 56), "act": "walk"},
+	{"pos": Vector2(152, 56), "act": "walk"},
 	{"pos": Vector2(152, 248), "act": "walk"},
 	{"pos": Vector2(328, 248), "act": "walk"},
 	{"pos": Vector2(328, 168), "act": "walk"},
 ]
 const FISHER_SPOTS := [
 	{"pos": Vector2(552, 184), "face": Vector2.LEFT},   # bibir timur kolam kiri (tile 34,11)
-	{"pos": Vector2(1080, 440), "face": Vector2.LEFT},  # bibir timur kolam kanan-bawah (tile 67,27)
+	{"pos": Vector2(424, 152), "face": Vector2.DOWN},   # bibir utara kolam kiri (tile 26,9)
 ]
 const IDLER_HOME := Vector2(216, 168)   # tile (13,10) depan toko
 const IDLER_SPOT := Vector2(200, 168)   # tile (12,10)

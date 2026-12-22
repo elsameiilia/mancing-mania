@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duvqe7v5gu3vg"
-path="res://.godot/imported/tile-soil-c.png-81cefcafe267f44b3d558ce2202d0c65.ctex"
+uid="uid://bpv3oxnmk683i"
+path="res://.godot/imported/chair-mint-down.png-c0a4ff0310d5bb00493ea5601e90f130.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Tilemaps/farm/tile-soil-c.png"
-dest_files=["res://.godot/imported/tile-soil-c.png-81cefcafe267f44b3d558ce2202d0c65.ctex"]
+source_file="res://Assets/Sprites/World/chair-mint-down.png"
+dest_files=["res://.godot/imported/chair-mint-down.png-c0a4ff0310d5bb00493ea5601e90f130.ctex"]
 
 [params]
 

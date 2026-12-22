@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" uid="uid://dh4yxgk1mwma2" path="res://tools/smoke.gd" id="1_smoke"]
 
-[node name="Smoke" type="Node" unique_id=1098469010]
+[node name="Smoke" type="Node" unique_id=561094129]
 script = ExtResource("1_smoke")

@@ -25,7 +25,7 @@
 [ext_resource type="Texture2D" uid="uid://cn7l4yr56safd" path="res://Assets/Sprites/Chara/Walk right (4).png" id="18_bydt1"]
 
 [sub_resource type="RectangleShape2D" id="shape_body"]
-size = Vector2(16, 16)
+size = Vector2(5, 6)
 
 [sub_resource type="RectangleShape2D" id="shape_interact"]
 size = Vector2(16, 16)
@@ -154,25 +154,34 @@ animations = [{
 }]
 
 [node name="Player" type="CharacterBody2D" unique_id=1372492830]
+y_sort_enabled = true
 script = ExtResource("1_player")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2006265020]
+y_sort_enabled = true
+position = Vector2(0, -1)
 shape = SubResource("shape_body")
 
 [node name="InteractArea" type="Area2D" parent="." unique_id=1950465671]
+y_sort_enabled = true
+position = Vector2(0, -8)
 collision_mask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea" unique_id=594432726]
 shape = SubResource("shape_interact")
 
 [node name="FishingMachine" type="Node2D" parent="." unique_id=1032641963]
+y_sort_enabled = true
 script = ExtResource("2_fish")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1873963638]
+y_sort_enabled = true
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 script = ExtResource("3_zoom")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1879188676]
+y_sort_enabled = true
+position = Vector2(0, -8)
 sprite_frames = SubResource("SpriteFrames_7n77a")
-animation = &"idle_right"
+animation = &"walk_back"

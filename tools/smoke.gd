@@ -1263,7 +1263,7 @@ func _test_home(fails: Array[String]) -> void:
 			var seen_walker_fish := false
 			var seen_walker_nibble := false
 			var seen_walker_shop := false
-			var seen_walker_right_pond := false
+			var seen_walker_north_pond := false
 			var seen_fisher_nibble := [false, false]
 			var seen_bobber := false
 			var seen_idler_moved := false
@@ -1279,8 +1279,8 @@ func _test_home(fails: Array[String]) -> void:
 					seen_walker_moved = true
 				if pb.walker.position.distance_to(Vector2(248, 168)) < 4.0:
 					seen_walker_shop = true
-				if pb.walker.position.distance_to(Vector2(728, 440)) < 4.0:
-					seen_walker_right_pond = true
+				if pb.walker.position.distance_to(Vector2(472, 152)) < 4.0:
+					seen_walker_north_pond = true
 				if pb.walker.mode == pb.walker.Mode.FISH:
 					seen_walker_fish = true
 					if pb.walker.fish_phase == pb.walker.FishPhase.NIBBLE:
@@ -1302,10 +1302,10 @@ func _test_home(fails: Array[String]) -> void:
 				fails.append("walker Home harus mampir ke depan toko")
 			if not seen_walker_fish or not seen_walker_nibble:
 				fails.append("walker Home harus mancing sampai tanda !")
-			if not seen_walker_right_pond:
-				fails.append("walker Home harus sampai kolam kanan-bawah")
+			if not seen_walker_north_pond:
+				fails.append("walker Home harus sampai bibir utara kolam kiri")
 			if not seen_fisher_nibble[0] or not seen_fisher_nibble[1]:
-				fails.append("2 pemancing diam Home harus mancing di kedua kolam")
+				fails.append("2 pemancing diam Home harus mancing di kolam kiri")
 			if not seen_bobber:
 				fails.append("aktor mancing Home harus menampilkan pelampung")
 			if not seen_idler_moved:
@@ -1594,6 +1594,36 @@ func _run_interactive() -> void:
 	# UI tas: grid 5x3 = 15 slot, panel di dalam layar, koin HUD sinkron, tombol Buang
 	if gui.hud.coins_label.text != str(GameManager.coins):
 		fails.append("label koin HUD harus '%s', dapat '%s'" % [str(GameManager.coins), gui.hud.coins_label.text])
+
+	# HUD baru: tombol menu ≡ kiri-atas, koin kanan-atas (klik = tas), slot equip berikon di kanan
+	var hud = gui.hud
+	if hud.menu_button == null or hud.menu_button.position != Vector2(8, 8):
+		fails.append("tombol menu HUD harus di kiri atas (8, 8)")
+	if hud.menu_button != null and (hud.menu_button.size.x <= 0.0 or hud.menu_button.size.y <= 0.0):
+		fails.append("tombol menu HUD harus punya ukuran")
+	if hud.coin_panel == null or hud.coin_panel.anchor_left != 1.0:
+		fails.append("pill koin HUD harus di kanan atas")
+	# tunggu pulse koin (tween skala 0.2 dtk) selesai supaya cek batas layar pakai skala normal
+	await tree.create_timer(0.25).timeout
+	for hb in [hud.menu_button, hud.coin_panel] + hud.slot_buttons:
+		if hb != null:
+			var hb_rect: Rect2 = (hb as Control).get_global_rect()
+			if not Rect2(Vector2.ZERO, vp_size).encloses(hb_rect):
+				fails.append("tombol HUD keluar layar: %s" % str(hb_rect))
+	if hud.slot_icons[0].texture != DataManager.item_icon(GameManager.active_rod()) or not hud.slot_icons[0].visible:
+		fails.append("slot pancingan HUD harus menampilkan ikon rod aktif")
+	if hud.slot_icons[1].visible or GameManager.equipped_bait() != "":
+		fails.append("slot umpan HUD harus kosong saat belum ada umpan aktif")
+	# klik koin = buka tas; saat mancing klik diabaikan
+	hud.coin_panel.pressed.emit()
+	if not gui.bag.visible:
+		fails.append("klik pill koin HUD harus membuka tas")
+	gui.bag.close()
+	GameManager.fishing_active = true
+	hud.coin_panel.pressed.emit()
+	if gui.bag.visible:
+		fails.append("klik HUD saat mancing tidak boleh membuka tas")
+	GameManager.fishing_active = false
 	GameManager.add_item("bait_bobber", 5)
 	gui.bag.open()
 	if gui.bag._slots.size() != 15:
@@ -1666,8 +1696,15 @@ func _run_interactive() -> void:
 	gui.bag._refresh()
 	if gui.bag._bait_label.text != "Umpan: Bobber" or not gui.bag._bait_icon.visible or gui.bag._bait_empty.visible:
 		fails.append("baris umpan profil harus menampilkan umpan aktif Bobber, dapat '%s'" % gui.bag._bait_label.text)
+	# HUD kanan: slot umpan berubah jadi ikon umpan aktif + badge jumlah
+	if not hud.slot_icons[1].visible or hud.slot_icons[1].texture != DataManager.item_icon("bait_bobber"):
+		fails.append("slot umpan HUD harus menampilkan ikon umpan aktif")
+	if not hud.slot_counts[1].visible or not hud.slot_counts[1].text.begins_with("x"):
+		fails.append("badge jumlah umpan HUD harus tampil, dapat '%s'" % hud.slot_counts[1].text)
 	GameManager.toggle_bait("bait_bobber")
 	gui.bag._refresh()
+	if hud.slot_icons[1].visible:
+		fails.append("slot umpan HUD harus kosong setelah umpan dilepas")
 	# UI tas bersih dari hint tombol; hanya tombol aksi yang memuat label shortcut.
 	if _collect_ui_texts(gui.bag, [gui.bag._bait_btn, gui.bag._discard_btn]).contains("["):
 		fails.append("UI tas tidak boleh memuat info tombol berkurung selain label aksi")
@@ -1737,6 +1774,12 @@ func _run_interactive() -> void:
 	gui._unhandled_input(_press("cancel_fishing"))
 	if gui.bag.visible:
 		fails.append("Esc harus menutup tas")
+	gui.bag.close()
+
+	# klik slot equip HUD juga membuka tas (belum ada menu pilihan terpisah)
+	hud.slot_buttons[0].pressed.emit()
+	if not gui.bag.visible:
+		fails.append("klik slot pancingan HUD harus membuka tas")
 	gui.bag.close()
 
 	# pastikan rod+bait siap (rod otomatis aktif, umpan cukup punya stok)
