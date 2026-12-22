@@ -2,6 +2,117 @@
 
 [ext_resource type="Script" uid="uid://bypatpxognckf" path="res://Scripts/UI/HomeScreen.gd" id="1_home"]
 [ext_resource type="Theme" uid="uid://bv3dvjofm5rcv" path="res://Assets/UI/ui_theme.tres" id="2_theme"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Tools/rod-wood.png" id="3_rod"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Tools/coin.png" id="4_coin"]
+[ext_resource type="Script" path="res://Scripts/UI/PlaceholderIcon.gd" id="5_icon"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_coin"]
+atlas = ExtResource("4_coin")
+region = Rect2(5, 5, 6, 6)
+
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Georgia", "Times New Roman", "DejaVu Serif", "Liberation Serif")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_parchment"]
+bg_color = Color(1, 0.839, 0.541, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.478, 0.235, 0.055, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 9
+shadow_offset = Vector2(0, 5)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_row"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_hover"]
+bg_color = Color(0.961, 0.78, 0.494, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_pressed"]
+bg_color = Color(0.929, 0.71, 0.373, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_focus"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.29, 0.129, 0.031, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon"]
+bg_color = Color(0.451, 0.451, 0.471, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.259, 0.259, 0.278, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_edit"]
+content_margin_left = 6.0
+content_margin_top = 2.0
+content_margin_right = 6.0
+content_margin_bottom = 2.0
+bg_color = Color(1, 0.945, 0.839, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.71, 0.51, 0.26, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_edit_focus"]
+content_margin_left = 6.0
+content_margin_top = 2.0
+content_margin_right = 6.0
+content_margin_bottom = 2.0
+bg_color = Color(1, 0.965, 0.898, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.196, 0.075, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_del_hover"]
+bg_color = Color(0.72, 0.25, 0.2, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_del_pressed"]
+bg_color = Color(0.6, 0.18, 0.14, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [node name="HomeScreen" type="Node2D" unique_id=1437731502]
 script = ExtResource("1_home")
@@ -121,6 +232,703 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Keluar"
 
+[node name="SlotPicker" type="Control" parent="UI" unique_id=161001001]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+theme = ExtResource("2_theme")
+
+[node name="Dim" type="ColorRect" parent="UI/SlotPicker" unique_id=161001002]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.039, 0.031, 0.024, 0.72)
+
+[node name="Center" type="CenterContainer" parent="UI/SlotPicker" unique_id=161001003]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Stack" type="VBoxContainer" parent="UI/SlotPicker/Center" unique_id=161001004]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PickerTitle" type="Label" parent="UI/SlotPicker/Center/Stack" unique_id=161001005]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.902, 0.722, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 34
+text = "Pilih Slot"
+horizontal_alignment = 1
+
+[node name="PickerSubtitle" type="Label" parent="UI/SlotPicker/Center/Stack" unique_id=161001006]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.79, 0.75)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 15
+text = "Pilih save yang mau dilanjutkan"
+horizontal_alignment = 1
+
+[node name="PickerPanel" type="PanelContainer" parent="UI/SlotPicker/Center/Stack" unique_id=161001007]
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_parchment")
+
+[node name="Margin" type="MarginContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel" unique_id=161001008]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Rows" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin" unique_id=161001009]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="SlotButton1" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002010]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
+theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_row_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_row")
+theme_override_styles/focus = SubResource("StyleBoxFlat_row_focus")
+
+[node name="RowMargin" type="MarginContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1" unique_id=161002011]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin" unique_id=161002012]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Badge" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row" unique_id=161002013]
+custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 0.7)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 20
+text = "1."
+vertical_alignment = 1
+
+[node name="Icon" type="Panel" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row" unique_id=161002014]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_icon")
+
+[node name="IconTex" type="TextureRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Icon" unique_id=161002015]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = -7.0
+offset_bottom = -7.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_rod")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row" unique_id=161002016]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/NameCol" unique_id=161002017]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Name" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/NameCol/NameRow" unique_id=161002018]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 1
+tooltip_text = "Klik untuk ganti nama"
+theme_override_colors/font_color = Color(0.42, 0.196, 0.075, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 24
+text = "Slot 1"
+
+[node name="NameEdit" type="LineEdit" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/NameCol/NameRow" unique_id=161002019]
+visible = false
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.29, 0.14, 0.04, 1)
+theme_override_colors/font_placeholder_color = Color(0.42, 0.24, 0.08, 0.5)
+theme_override_colors/caret_color = Color(0.29, 0.14, 0.04, 1)
+theme_override_colors/selection_color = Color(0.72, 0.5, 0.2, 0.45)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_edit")
+theme_override_styles/focus = SubResource("StyleBoxFlat_edit_focus")
+placeholder_text = "Nama slot"
+max_length = 16
+
+[node name="Detail" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/NameCol" unique_id=161002020]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.369, 0.149, 1)
+theme_override_font_sizes/font_size = 14
+text = "-"
+
+[node name="Stats" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row" unique_id=161002021]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="CoinRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Stats" unique_id=161002022]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="CoinIcon" type="TextureRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Stats/CoinRow" unique_id=161002023]
+texture_filter = 1
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = SubResource("AtlasTexture_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Coins" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Stats/CoinRow" unique_id=161002024]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "-"
+horizontal_alignment = 2
+
+[node name="TimeRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Stats" unique_id=161002025]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="TimeIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Stats/TimeRow" unique_id=161002026]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_icon")
+
+[node name="Playtime" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/Stats/TimeRow" unique_id=161002027]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "-"
+horizontal_alignment = 2
+
+[node name="DelCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row" unique_id=161002028]
+layout_mode = 2
+custom_minimum_size = Vector2(26, 0)
+mouse_filter = 2
+
+[node name="DeleteButton" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/DelCol" unique_id=161002029]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+tooltip_text = "Hapus slot"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
+theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_del_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_row")
+
+[node name="DeleteIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/DelCol/DeleteButton" unique_id=161002030]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+offset_bottom = -5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_icon")
+kind = 1
+
+[node name="Divider1" type="ColorRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002091]
+custom_minimum_size = Vector2(0, 3)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.518, 0.22, 0.024, 1)
+
+[node name="Divider1b" type="ColorRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002092]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 0.914, 0.761, 1)
+
+[node name="SlotButton2" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002040]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
+theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_row_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_row")
+theme_override_styles/focus = SubResource("StyleBoxFlat_row_focus")
+
+[node name="RowMargin" type="MarginContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2" unique_id=161002041]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin" unique_id=161002042]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Badge" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row" unique_id=161002043]
+custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 0.7)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 20
+text = "2."
+vertical_alignment = 1
+
+[node name="Icon" type="Panel" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row" unique_id=161002044]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_icon")
+
+[node name="IconTex" type="TextureRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Icon" unique_id=161002045]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = -7.0
+offset_bottom = -7.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_rod")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row" unique_id=161002046]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/NameCol" unique_id=161002047]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Name" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/NameCol/NameRow" unique_id=161002048]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 1
+tooltip_text = "Klik untuk ganti nama"
+theme_override_colors/font_color = Color(0.42, 0.196, 0.075, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 24
+text = "Slot 2"
+
+[node name="NameEdit" type="LineEdit" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/NameCol/NameRow" unique_id=161002049]
+visible = false
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.29, 0.14, 0.04, 1)
+theme_override_colors/font_placeholder_color = Color(0.42, 0.24, 0.08, 0.5)
+theme_override_colors/caret_color = Color(0.29, 0.14, 0.04, 1)
+theme_override_colors/selection_color = Color(0.72, 0.5, 0.2, 0.45)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_edit")
+theme_override_styles/focus = SubResource("StyleBoxFlat_edit_focus")
+placeholder_text = "Nama slot"
+max_length = 16
+
+[node name="Detail" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/NameCol" unique_id=161002050]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.369, 0.149, 1)
+theme_override_font_sizes/font_size = 14
+text = "-"
+
+[node name="Stats" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row" unique_id=161002051]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="CoinRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Stats" unique_id=161002052]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="CoinIcon" type="TextureRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Stats/CoinRow" unique_id=161002053]
+texture_filter = 1
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = SubResource("AtlasTexture_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Coins" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Stats/CoinRow" unique_id=161002054]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "-"
+horizontal_alignment = 2
+
+[node name="TimeRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Stats" unique_id=161002055]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="TimeIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Stats/TimeRow" unique_id=161002056]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_icon")
+
+[node name="Playtime" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/Stats/TimeRow" unique_id=161002057]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "-"
+horizontal_alignment = 2
+
+[node name="DelCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row" unique_id=161002058]
+layout_mode = 2
+custom_minimum_size = Vector2(26, 0)
+mouse_filter = 2
+
+[node name="DeleteButton" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/DelCol" unique_id=161002059]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+tooltip_text = "Hapus slot"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
+theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_del_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_row")
+
+[node name="DeleteIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/DelCol/DeleteButton" unique_id=161002060]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+offset_bottom = -5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_icon")
+kind = 1
+
+[node name="Divider2" type="ColorRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002093]
+custom_minimum_size = Vector2(0, 3)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.518, 0.22, 0.024, 1)
+
+[node name="Divider2b" type="ColorRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002094]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 0.914, 0.761, 1)
+
+[node name="SlotButton3" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows" unique_id=161002070]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
+theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_row_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_row")
+theme_override_styles/focus = SubResource("StyleBoxFlat_row_focus")
+
+[node name="RowMargin" type="MarginContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3" unique_id=161002071]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin" unique_id=161002072]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Badge" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row" unique_id=161002073]
+custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 0.7)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 20
+text = "3."
+vertical_alignment = 1
+
+[node name="Icon" type="Panel" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row" unique_id=161002074]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_icon")
+
+[node name="IconTex" type="TextureRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Icon" unique_id=161002075]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = -7.0
+offset_bottom = -7.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_rod")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row" unique_id=161002076]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/NameCol" unique_id=161002077]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Name" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/NameCol/NameRow" unique_id=161002078]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 1
+tooltip_text = "Klik untuk ganti nama"
+theme_override_colors/font_color = Color(0.42, 0.196, 0.075, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 24
+text = "Slot 3"
+
+[node name="NameEdit" type="LineEdit" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/NameCol/NameRow" unique_id=161002079]
+visible = false
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.29, 0.14, 0.04, 1)
+theme_override_colors/font_placeholder_color = Color(0.42, 0.24, 0.08, 0.5)
+theme_override_colors/caret_color = Color(0.29, 0.14, 0.04, 1)
+theme_override_colors/selection_color = Color(0.72, 0.5, 0.2, 0.45)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_edit")
+theme_override_styles/focus = SubResource("StyleBoxFlat_edit_focus")
+placeholder_text = "Nama slot"
+max_length = 16
+
+[node name="Detail" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/NameCol" unique_id=161002080]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.369, 0.149, 1)
+theme_override_font_sizes/font_size = 14
+text = "-"
+
+[node name="Stats" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row" unique_id=161002081]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="CoinRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Stats" unique_id=161002082]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="CoinIcon" type="TextureRect" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Stats/CoinRow" unique_id=161002083]
+texture_filter = 1
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = SubResource("AtlasTexture_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Coins" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Stats/CoinRow" unique_id=161002084]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "-"
+horizontal_alignment = 2
+
+[node name="TimeRow" type="HBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Stats" unique_id=161002085]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="TimeIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Stats/TimeRow" unique_id=161002086]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_icon")
+
+[node name="Playtime" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/Stats/TimeRow" unique_id=161002087]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.478, 0.235, 0.094, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "-"
+horizontal_alignment = 2
+
+[node name="DelCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row" unique_id=161002088]
+layout_mode = 2
+custom_minimum_size = Vector2(26, 0)
+mouse_filter = 2
+
+[node name="DeleteButton" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/DelCol" unique_id=161002089]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+tooltip_text = "Hapus slot"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
+theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_del_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_row")
+
+[node name="DeleteIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/DelCol/DeleteButton" unique_id=161002090]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+offset_bottom = -5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_icon")
+kind = 1
+
+[node name="PickerHint" type="Label" parent="UI/SlotPicker/Center/Stack" unique_id=161001053]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.79, 0.7)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 13
+text = "[↑↓] Pilih    [R] Ganti Nama    [Enter] Pilih    [Esc] Batal"
+horizontal_alignment = 1
+
+[node name="PickerCancel" type="Button" parent="UI/SlotPicker/Center/Stack" unique_id=161001054]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Batal [Esc]"
+
 [node name="ConfirmDialog" type="ConfirmationDialog" parent="." unique_id=124012969]
 unique_name_in_owner = true
 title = "Mulai Baru"
@@ -133,4 +941,5 @@ cancel_button_text = "Batal"
 [connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/SettingsButton" to="." method="_on_settings"]
 [connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/HelpButton" to="." method="_on_help"]
 [connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/QuitButton" to="." method="quit_game"]
-[connection signal="confirmed" from="ConfirmDialog" to="." method="_on_new_game_confirmed"]
+[connection signal="confirmed" from="ConfirmDialog" to="." method="_on_confirm_dialog_confirmed"]
+[connection signal="canceled" from="ConfirmDialog" to="." method="_on_new_game_canceled"]

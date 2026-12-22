@@ -3,12 +3,13 @@ class_name UnlockTutorialDemo
 ## Demo tutorial loket: kumpulkan koin, cari loket ungu, tekan [F] untuk membuka area.
 ## Harga & area hanya ilustrasi visual; tidak menyentuh GameManager/map.
 
-const STEP_TEXTS := [
+const STEP_TEXTS_HEAD := [
 	"1. Kumpulkan koin dengan menjual ikan di toko.",
 	"2. Cari loket ungu di peta, lalu dekati sampai muncul prompt.",
 	"3. Tekan [F] di loket untuk membuka area berbayar.",
 	"4. Koin dipotong sesuai harga; area baru langsung terbuka.",
-	"5. Harga: Map 2 = 2.000 koin, Map 3 = 5.000 koin.",
+]
+const STEP_TEXTS_TAIL := [
 	"6. Koin kurang? Jual ikan dulu, lalu kembali ke loket.",
 ]
 const PHASE_LABELS := ["KOIN", "CARI LOKET", "TEKAN [F]", "TERBUKA", "HARGA", "KOIN KURANG"]
@@ -17,15 +18,25 @@ const PHASE_SECONDS := [1.8, 2.0, 1.9, 2.2, 2.2, 2.0]
 const TEX_COIN := preload("res://Assets/Sprites/Tools/coin.png")
 const TEX_FISH := preload("res://Assets/Sprites/Fish/common_carp.png")
 
-const START_COINS := 2240
+## Sisa koin setelah membayar Map 2 (ilustrasi demo; harga diambil dari DataManager).
 const AFTER_COINS := 240
-const MAP2_PRICE := 2000
-const MAP3_PRICE := 5000
 const UNLOCK_AT := 0.62
 const ARRIVE_AT := 0.85
 
+func map2_price() -> int:
+	return int(DataManager.MAPS["map_2"]["unlock_cost"])
+
+func map3_price() -> int:
+	return int(DataManager.MAPS["map_3"]["unlock_cost"])
+
+func start_coins() -> int:
+	return map2_price() + AFTER_COINS
+
 func step_texts() -> Array:
-	return STEP_TEXTS
+	var texts: Array = STEP_TEXTS_HEAD.duplicate()
+	texts.append("5. Harga: Map 2 = %s koin, Map 3 = %s koin." % [_fmt(map2_price()), _fmt(map3_price())])
+	texts.append_array(STEP_TEXTS_TAIL)
+	return texts
 
 func phase_seconds() -> Array:
 	return PHASE_SECONDS
@@ -74,10 +85,10 @@ func _player_pos() -> Vector2:
 func _coins_now() -> int:
 	if _phase == 3:
 		var t := clampf(phase_progress() / UNLOCK_AT, 0.0, 1.0)
-		return int(round(lerpf(float(START_COINS), float(AFTER_COINS), t)))
+		return int(round(lerpf(float(start_coins()), float(AFTER_COINS), t)))
 	if _phase >= 4:
 		return AFTER_COINS
-	return START_COINS
+	return start_coins()
 
 func _is_unlocked() -> bool:
 	return _phase >= 4 or (_phase == 3 and phase_progress() >= UNLOCK_AT)
@@ -185,7 +196,7 @@ func _draw_overlay(w: float, h: float, c: Vector2, unlocked: bool) -> void:
 		1:
 			_draw_booth_arrow(c, "Dekati loket ungu")
 		2:
-			_draw_prompt(c, "[F] Buka Map 2 · 2.000 koin", COL_GOLD)
+			_draw_prompt(c, "[F] Buka Map 2 · %s koin" % _fmt(map2_price()), COL_GOLD)
 		3:
 			if unlocked:
 				_draw_prompt(c, "Map 2 terbuka!", Color(0.55, 0.95, 0.6))
@@ -193,7 +204,7 @@ func _draw_overlay(w: float, h: float, c: Vector2, unlocked: bool) -> void:
 					var ang := _clock * 2.2 + float(i) * TAU / 6.0
 					var p := c + Vector2(cos(ang), sin(ang)) * (46.0 + 4.0 * sin(_clock * 5.0))
 					draw_circle(p, 2.5, Color(1.0, 0.9, 0.45, 0.8))
-				var price := "-" + _fmt(MAP2_PRICE) + " koin"
+				var price := "-" + _fmt(map2_price()) + " koin"
 				var price_w := ThemeDB.fallback_font.get_string_size(price,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 				var chip := Rect2(w - price_w - 26, 42, price_w + 16, 20)
@@ -202,7 +213,7 @@ func _draw_overlay(w: float, h: float, c: Vector2, unlocked: bool) -> void:
 				draw_string(ThemeDB.fallback_font, Vector2(chip.position.x + 8, chip.position.y + 14),
 					price, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.65, 0.5))
 			else:
-				_draw_prompt(c, "Membayar 2.000 koin...", COL_GOLD)
+				_draw_prompt(c, "Membayar %s koin..." % _fmt(map2_price()), COL_GOLD)
 		4:
 			_draw_price_cards(w, h)
 		5:
@@ -278,8 +289,8 @@ func _draw_price_cards(w: float, h: float) -> void:
 	_draw_panel(right, Color(0.13, 0.11, 0.09, 0.97), Color(0.75, 0.6, 0.9))
 	draw_rect(right.grow(3), Color(0.75, 0.6, 0.9, 0.35 * pulse), false, 1.5)
 
-	_draw_price_card(left, "Map 2 · Blater Pond", MAP2_PRICE, "Sudah terbuka", Color(0.55, 0.95, 0.6))
-	_draw_price_card(right, "Map 3 · Blater Sea", MAP3_PRICE, "Terkunci", Color(0.78, 0.65, 0.95))
+	_draw_price_card(left, "Map 2 · Blater Pond", map2_price(), "Sudah terbuka", Color(0.55, 0.95, 0.6))
+	_draw_price_card(right, "Map 3 · Blater Sea", map3_price(), "Terkunci", Color(0.78, 0.65, 0.95))
 
 	var hint := "Kumpulkan koin dari menjual ikan di toko."
 	var hw2 := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
@@ -303,7 +314,8 @@ func _draw_short_card(w: float, _h: float) -> void:
 	draw_string(font, Vector2(card.position.x + 16, card.position.y + 25), "Koin kurang?",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.55, 0.4))
 	draw_string(font, Vector2(card.position.x + 16, card.position.y + 46),
-		"Koinmu 240 · harga loket Map 3 = 5.000", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COL_TEXT)
+		"Koinmu %s · harga loket Map 3 = %s" % [_fmt(AFTER_COINS), _fmt(map3_price())],
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COL_TEXT)
 
 	var y := card.position.y + 80.0
 	var x := card.position.x + 16.0

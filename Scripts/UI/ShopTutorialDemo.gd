@@ -26,11 +26,12 @@ const TEX_WADERES := preload("res://Assets/Sprites/Fish/common_carp.png")
 const TEX_NILOWOH := preload("res://Assets/Sprites/Fish/napoleon_fish.png")
 const TEX_PATIL := preload("res://Assets/Sprites/Fish/mackerel.png")
 
+## Harga baris Beli diambil dari DataManager lewat `id` (biar demo tidak pernah basi).
 const BUY_ROWS := [
-	{"name": "Bobber", "tex": TEX_BOBBER, "price": 5, "owned": 2},
-	{"name": "Seaweed", "tex": TEX_SEAWEED, "price": 12, "owned": 1},
-	{"name": "Worm", "tex": TEX_WORM, "price": 20, "owned": 4},
-	{"name": "Pancingan Pro", "tex": TEX_HOOK, "price": 1000, "owned": 0},
+	{"id": "bait_bobber", "name": "Bobber", "tex": TEX_BOBBER, "owned": 2},
+	{"id": "bait_seaweed", "name": "Seaweed", "tex": TEX_SEAWEED, "owned": 1},
+	{"id": "bait_worm", "name": "Worm", "tex": TEX_WORM, "owned": 4},
+	{"id": "rod_pro", "name": "Pancingan Pro", "tex": TEX_HOOK, "owned": 0},
 ]
 const SELL_ROWS := [
 	{"name": "Can", "tex": TEX_CAN, "price": 0, "owned": 1},
@@ -38,6 +39,13 @@ const SELL_ROWS := [
 	{"name": "Nilowoh Fish", "tex": TEX_NILOWOH, "price": 50, "owned": 1},
 	{"name": "Patil Fish", "tex": TEX_PATIL, "price": 100, "owned": 1},
 ]
+
+func row_price(row: Dictionary) -> int:
+	var id := str(row.get("id", ""))
+	var price := DataManager.price_of(id)
+	if price >= 0:
+		return price
+	return int(row.get("price", 0))
 
 func step_texts() -> Array:
 	return STEP_TEXTS
@@ -234,7 +242,7 @@ func _draw_list_row(rect: Rect2, row: Dictionary, tab: String, selected: bool, _
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COL_GOLD if selected else COL_TEXT)
 	var right_text := ""
 	if tab == "buy":
-		right_text = "%d koin" % int(row["price"])
+		right_text = "%d koin" % row_price(row)
 	else:
 		right_text = "x%d" % int(row["owned"])
 	draw_string(font, Vector2(rect.position.x + 100, rect.position.y + 20), right_text,
@@ -247,7 +255,7 @@ func _draw_detail(detail: Rect2, row: Dictionary, tab: String, selected: int, qt
 	draw_string(font, Vector2(detail.position.x + 50, detail.position.y + 22), str(row["name"]),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOLD)
 	var owned := int(row["owned"])
-	var price := int(row["price"])
+	var price := row_price(row)
 	if _phase == 4 and tab == "buy" and selected == 2 and phase_progress() >= 0.45:
 		owned += qty
 	var meta := ""
