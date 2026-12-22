@@ -2094,6 +2094,10 @@ func _run_interactive() -> void:
 	# dan 2 baris equip (Pancingan auto + Umpan aktif); tanpa daftar umpan lama.
 	if gui.bag.get("_wealth_label") != null:
 		fails.append("label Kekayaan harus dihapus dari profil tas")
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> 6a6e799027bb5547b4a458a1a4425afc5298b349
 	if gui.bag.get("_bait_rows") != null or gui.bag.get("_slot_badges") != null or gui.bag.get("_detail_hint") != null:
 		fails.append("sisa UI tas lama (baris umpan/badge E/hint detail) harus dihapus")
 	if gui.bag._card.position != gui.bag.CARD_POS or gui.bag._card.size != gui.bag.CARD_SIZE:
@@ -2136,6 +2140,39 @@ func _run_interactive() -> void:
 		fails.append("UI tas tidak boleh memuat info tombol berkurung selain label aksi")
 	if gui.bag._discard_btn.text != "Buang 1 [X]":
 		fails.append("tombol buang harus 'Buang 1 [X]', dapat '%s'" % gui.bag._discard_btn.text)
+<<<<<<< HEAD
+=======
+=======
+	if gui.bag._profile_coins.get_theme_font_size("font_size") != 20:
+		fails.append("font angka koin profil harus 20, dapat %d" % gui.bag._profile_coins.get_theme_font_size("font_size"))
+	if gui.bag._coin_icon.position.x != 14.0:
+		fails.append("ikon koin profil harus mulai di x=14, dapat %.1f" % gui.bag._coin_icon.position.x)
+	var first_bait_row: Button = gui.bag._bait_rows[0]
+	if first_bait_row.position.x != gui.bag._coin_icon.position.x:
+		fails.append("baris umpan harus rata kiri dengan ikon koin (%.1f vs %.1f)" % [first_bait_row.position.x, gui.bag._coin_icon.position.x])
+	# baris ringkasan umpan: klik = pasang/lepas
+	var bobber_row: int = gui.bag._bait_ids.find("bait_bobber")
+	if bobber_row < 0 or not gui.bag._bait_rows[bobber_row].visible:
+		fails.append("baris umpan Bobber yang dimiliki harus tampil di ringkasan")
+	if GameManager.is_bait_active("bait_worm"):
+		gui.bag._on_bait_row("bait_worm")
+	if GameManager.equipped_bait() != "":
+		fails.append("lepas umpan lewat baris ringkasan gagal")
+	gui.bag._on_bait_row("bait_bobber")
+	if GameManager.equipped_bait() != "bait_bobber":
+		fails.append("klik baris Bobber harus memasang Bobber")
+	# HUD kanan: slot umpan berubah jadi ikon umpan aktif + badge jumlah
+	if not hud.slot_icons[1].visible or hud.slot_icons[1].texture != DataManager.item_icon("bait_bobber"):
+		fails.append("slot umpan HUD harus menampilkan ikon umpan aktif")
+	if not hud.slot_counts[1].visible or not hud.slot_counts[1].text.begins_with("x"):
+		fails.append("badge jumlah umpan HUD harus tampil, dapat '%s'" % hud.slot_counts[1].text)
+	gui.bag._on_bait_row("bait_bobber")
+	if GameManager.equipped_bait() != "":
+		fails.append("klik ulang baris Bobber harus melepas")
+	if hud.slot_icons[1].visible:
+		fails.append("slot umpan HUD harus kosong setelah umpan dilepas")
+>>>>>>> a5337de34fcec71748c7a6504c43295d313dbcf6
+>>>>>>> 6a6e799027bb5547b4a458a1a4425afc5298b349
 	# tombol Pakai/Lepas di detail: hanya untuk umpan
 	var bobber_idx := GameManager.bag_find("bait_bobber")
 	if bobber_idx >= 0:
