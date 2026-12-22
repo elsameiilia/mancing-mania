@@ -25,12 +25,12 @@ corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jcm6l"]
-bg_color = Color(0.21, 0.18, 0.14, 1)
+bg_color = Color(0.18, 0.16, 0.13, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.62, 0.5, 0.32, 1)
+border_color = Color(0.42, 0.33, 0.22, 1)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -61,7 +61,7 @@ corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rj3by"]
-bg_color = Color(0.14, 0.12, 0.1, 0.96)
+bg_color = Color(0.14, 0.12, 0.1, 1)
 border_width_left = 3
 border_width_top = 3
 border_width_right = 3
@@ -72,20 +72,9 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8dyqa"]
-bg_color = Color(0.19, 0.16, 0.11, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.85, 0.4, 1)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
-
 [resource]
 Button/colors/font_disabled_color = Color(1, 1, 1, 0.32)
+Button/colors/font_hover_color = Color(1, 0.9, 0.62, 1)
 Button/font_sizes/font_size = 16
 Button/styles/disabled = SubResource("StyleBoxFlat_rulgj")
 Button/styles/focus = SubResource("StyleBoxFlat_ocl7c")
@@ -114,4 +103,5 @@ HomeTitle/constants/shadow_offset_y = 4
 HomeTitle/font_sizes/font_size = 54
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_rj3by")
 PrimaryButton/base_type = &"Button"
-PrimaryButton/styles/normal = SubResource("StyleBoxFlat_8dyqa")
+PrimaryButton/styles/hover = SubResource("StyleBoxFlat_jcm6l")
+PrimaryButton/styles/normal = SubResource("StyleBoxFlat_kdv0r")

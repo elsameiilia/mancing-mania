@@ -1,4 +1,4 @@
-[gd_scene format=4 uid="uid://b6vsml263iife"]
+[gd_scene format=4 uid="uid://cfb61w8m2nlfj"]
 
 [ext_resource type="Script" uid="uid://bx0w6bstqtlo1" path="res://Scripts/World/MapMain.gd" id="1_pb0gf"]
 [ext_resource type="Texture2D" uid="uid://cs6q6voixttmu" path="res://Assets/Tilemaps/farm2/Slice 3.png" id="1_sw1t4"]

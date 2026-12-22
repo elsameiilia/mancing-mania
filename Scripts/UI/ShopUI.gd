@@ -1,26 +1,30 @@
 extends Control
 class_name ShopUI
-## Toko gaya Stardew/Hogwarts: 2 tab (Beli | Jual), tiap tab = list + panel detail.
-## Beli/Jual pakai stepper jumlah ([-] N [+]) + tombol Maks. F atau Esc menutup toko.
-## Dialog keeper: default "welcomeeee!!", berubah saat beli/jual lalu balik default.
+## Toko gaya tutorial: header TOKO BLATER + koin, tab Beli [Q] / Jual [R],
+## daftar item + panel detail dengan stepper jumlah & tombol aksi [Enter].
+## Box dialog keeper tetap ada di kolom kiri (default "Selamat datang!", sama dengan
+## dialog ShopZone di map, berubah saat beli/jual lalu balik default). F / Esc menutup toko.
 
-const DEFAULT_HELLO := "welcomeeee!!"
-const DEFAULT_BUY := "mantep, beli lagi ya ntar"
-const DEFAULT_SELL := "bagus nih tangkepannya"
+const DEFAULT_HELLO := "Selamat datang!"
+const DEFAULT_BUY := "Mantap, mampir lagi mas!"
+const DEFAULT_SELL := "Loh ya boleh lah wong ditawarin."
 const LINE_HOLD_TIME := 3.5      # detik sebelum dialog transien balik ke default
-const PANEL_W := 640.0
-const PANEL_H := 420.0
-const ROW_H := 34.0
+const PANEL_W := 880.0
+const PANEL_H := 400.0
+const ROW_H := 40.0
 const PORTRAIT_TEX := "res://Assets/Sprites/World/shopkeeper.png"
+const HINT_TEXT := "Panah pilih · Enter aksi · [F]/[Esc] tutup"
 
-const COL_BG := Color(0.14, 0.12, 0.10, 0.98)
+const COL_BG := Color(0.13, 0.11, 0.09, 0.98)
 const COL_BORDER := Color(0.55, 0.40, 0.25, 1.0)
-const COL_CARD_BG := Color(0.19, 0.16, 0.13, 1.0)
+const COL_CARD_BG := Color(0.19, 0.16, 0.13, 0.98)
 const COL_CARD_BORDER := Color(0.42, 0.33, 0.22, 1.0)
-const COL_ROW_BG := Color(0.17, 0.15, 0.12, 1.0)
+const COL_ROW_BG := Color(0.17, 0.15, 0.12, 0.98)
 const COL_ROW_BORDER := Color(0.32, 0.26, 0.19, 1.0)
-const COL_ROW_SEL := Color(0.27, 0.22, 0.14, 1.0)
+const COL_ROW_SEL := Color(0.27, 0.22, 0.14, 0.98)
 const COL_GOLD := Color(1.0, 0.85, 0.4, 1.0)
+const COL_TEXT := Color(0.95, 0.95, 0.95, 1.0)
+const COL_DIM := Color(1.0, 1.0, 1.0, 0.55)
 
 var _zone: Node = null
 var _tab := "buy"
@@ -28,6 +32,7 @@ var _group := ButtonGroup.new()
 var _row_group := ButtonGroup.new()
 var _tab_buy: Button
 var _tab_sell: Button
+var _hint_label: Label
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _coins_label: Label
@@ -50,7 +55,6 @@ var _plus_btn: Button
 var _max_btn: Button
 var _total_label: Label
 var _action_btn: Button
-var _detail_hint: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -70,27 +74,80 @@ func _ready() -> void:
 	panel.offset_right = PANEL_W * 0.5
 	panel.offset_top = -PANEL_H * 0.5
 	panel.offset_bottom = PANEL_H * 0.5
-	panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 10))
+	panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 4))
 	add_child(panel)
 
-	var title := _label("TOKO BLATER", 16)
-	title.position = Vector2(16, 10)
-	title.size = Vector2(240, 22)
-	panel.add_child(title)
+	_build_left_column(panel)
+	_build_right_column(panel)
 
-	var hint := _label("[Q] Beli · [R] Jual · [↑↓] pilih · [Enter] aksi · [F/Esc] tutup", 10)
-	hint.position = Vector2(150, 15)
-	hint.size = Vector2(344, 16)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.modulate = Color(1, 1, 1, 0.6)
-	panel.add_child(hint)
+	SignalBus.coins_updated.connect(_on_coins_updated)
+
+# --- kolom kiri: potret keeper + nama + box dialog ---
+
+func _build_left_column(panel: Panel) -> void:
+	var portrait_frame := Panel.new()
+	portrait_frame.position = Vector2(16, 14)
+	portrait_frame.size = Vector2(156, 156)
+	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_theme_stylebox_override("panel", _sb(Color(0.16, 0.13, 0.11, 1.0), COL_BORDER, 3, 4))
+	panel.add_child(portrait_frame)
+
+	var portrait := TextureRect.new()
+	portrait.texture = load(PORTRAIT_TEX)
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.position = Vector2(8, 8)
+	portrait.size = Vector2(140, 140)
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_child(portrait)
+
+	_keeper_label = _label("Pak Toko", 13)
+	_keeper_label.position = Vector2(16, 176)
+	_keeper_label.size = Vector2(156, 20)
+	_keeper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_keeper_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.7))
+	panel.add_child(_keeper_label)
+
+	var dialog_panel := Panel.new()
+	dialog_panel.position = Vector2(16, 200)
+	dialog_panel.size = Vector2(156, 186)
+	dialog_panel.add_theme_stylebox_override("panel", _sb(Color(0.95, 0.9, 0.78, 1.0), Color(0.45, 0.32, 0.2, 1.0), 3, 4))
+	panel.add_child(dialog_panel)
+
+	_dialogue_label = _label("", 12)
+	_dialogue_label.position = Vector2(10, 8)
+	_dialogue_label.size = Vector2(136, 170)
+	_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_label.add_theme_color_override("font_color", Color(0.2, 0.14, 0.1))
+	dialog_panel.add_child(_dialogue_label)
+
+# --- kanan: header, tab, list, detail (gaya demo tutorial) ---
+
+func _build_right_column(panel: Panel) -> void:
+	var header_icon := TextureRect.new()
+	header_icon.texture = load(PORTRAIT_TEX)
+	header_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header_icon.position = Vector2(192, 12)
+	header_icon.size = Vector2(28, 28)
+	header_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(header_icon)
+
+	var title := _label("TOKO BLATER", 18)
+	title.position = Vector2(228, 10)
+	title.size = Vector2(240, 32)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", COL_GOLD)
+	panel.add_child(title)
 
 	# Pill koin kanan-atas (ikon coin.png + angka, sama seperti HUD).
 	var coin_panel := Panel.new()
-	coin_panel.position = Vector2(504, 8)
-	coin_panel.size = Vector2(120, 30)
+	coin_panel.position = Vector2(704, 10)
+	coin_panel.size = Vector2(160, 34)
 	coin_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin_panel.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.10, 0.08, 0.9), COL_GOLD, 2, 8))
+	coin_panel.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.10, 0.08, 0.98), COL_GOLD, 1, 4))
 	panel.add_child(coin_panel)
 
 	var coin_icon := TextureRect.new()
@@ -99,93 +156,47 @@ func _ready() -> void:
 	coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	coin_icon.position = Vector2(8, 5)
-	coin_icon.size = Vector2(20, 20)
+	coin_icon.size = Vector2(24, 24)
 	coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin_panel.add_child(coin_icon)
 
 	_coins_label = _label("0", 17)
-	_coins_label.position = Vector2(32, 3)
-	_coins_label.size = Vector2(82, 24)
+	_coins_label.position = Vector2(40, 3)
+	_coins_label.size = Vector2(112, 28)
+	_coins_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_coins_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72))
 	coin_panel.add_child(_coins_label)
 
-	_build_left_column(panel)
-	_build_right_column(panel)
-
-	SignalBus.coins_updated.connect(_on_coins_updated)
-
-func _build_left_column(panel: Panel) -> void:
-	var portrait_frame := Panel.new()
-	portrait_frame.position = Vector2(16, 44)
-	portrait_frame.size = Vector2(148, 148)
-	portrait_frame.add_theme_stylebox_override("panel", _sb(Color(0.16, 0.13, 0.11, 1.0), Color(0.55, 0.4, 0.25, 1.0), 3, 6))
-	panel.add_child(portrait_frame)
-
-	var portrait := TextureRect.new()
-	portrait.texture = load(PORTRAIT_TEX)
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.position = Vector2(10, 10)
-	portrait.size = Vector2(128, 128)
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_frame.add_child(portrait)
-
-	_keeper_label = _label("Pak Toko", 13)
-	_keeper_label.position = Vector2(16, 196)
-	_keeper_label.size = Vector2(148, 18)
-	_keeper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_keeper_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.7))
-	panel.add_child(_keeper_label)
-
-	var dialog_panel := Panel.new()
-	dialog_panel.position = Vector2(16, 220)
-	dialog_panel.size = Vector2(148, 184)
-	dialog_panel.add_theme_stylebox_override("panel", _sb(Color(0.95, 0.9, 0.78, 1.0), Color(0.45, 0.32, 0.2, 1.0), 3, 6))
-	panel.add_child(dialog_panel)
-
-	_dialogue_label = _label("", 12)
-	_dialogue_label.position = Vector2(10, 8)
-	_dialogue_label.size = Vector2(128, 168)
-	_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialogue_label.add_theme_color_override("font_color", Color(0.2, 0.14, 0.1))
-	dialog_panel.add_child(_dialogue_label)
-
-func _build_right_column(panel: Panel) -> void:
-	var tabs := HBoxContainer.new()
-	tabs.position = Vector2(180, 44)
-	tabs.size = Vector2(444, 30)
-	tabs.add_theme_constant_override("separation", 8)
-	panel.add_child(tabs)
-
-	_tab_buy = Button.new()
-	_tab_buy.text = "Beli [Q]"
-	_tab_buy.custom_minimum_size = Vector2(110, 30)
-	_tab_buy.toggle_mode = true
-	_tab_buy.button_group = _group
-	_tab_buy.focus_mode = Control.FOCUS_NONE
+	_tab_buy = _tab_button("Beli [Q]")
+	_tab_buy.position = Vector2(192, 54)
+	_tab_buy.size = Vector2(132, 32)
 	_tab_buy.pressed.connect(_switch_tab.bind("buy"))
-	tabs.add_child(_tab_buy)
+	panel.add_child(_tab_buy)
 
-	_tab_sell = Button.new()
-	_tab_sell.text = "Jual [R]"
-	_tab_sell.custom_minimum_size = Vector2(110, 30)
-	_tab_sell.toggle_mode = true
-	_tab_sell.button_group = _group
-	_tab_sell.focus_mode = Control.FOCUS_NONE
+	_tab_sell = _tab_button("Jual [R]")
+	_tab_sell.position = Vector2(332, 54)
+	_tab_sell.size = Vector2(132, 32)
 	_tab_sell.pressed.connect(_switch_tab.bind("sell"))
-	tabs.add_child(_tab_sell)
+	panel.add_child(_tab_sell)
+
+	_hint_label = _label(HINT_TEXT, 11)
+	_hint_label.position = Vector2(476, 56)
+	_hint_label.size = Vector2(388, 28)
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_color_override("font_color", COL_DIM)
+	panel.add_child(_hint_label)
 
 	# List scroll di tengah.
 	var list_panel := Panel.new()
-	list_panel.position = Vector2(180, 80)
-	list_panel.size = Vector2(256, 324)
-	list_panel.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 8))
+	list_panel.position = Vector2(192, 94)
+	list_panel.size = Vector2(372, 292)
+	list_panel.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 4))
 	panel.add_child(list_panel)
 
 	_scroll = ScrollContainer.new()
-	_scroll.position = Vector2(6, 6)
-	_scroll.size = Vector2(244, 312)
+	_scroll.position = Vector2(8, 8)
+	_scroll.size = Vector2(356, 276)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list_panel.add_child(_scroll)
 
@@ -196,76 +207,74 @@ func _build_right_column(panel: Panel) -> void:
 
 	# Panel detail di kanan.
 	var detail := Panel.new()
-	detail.position = Vector2(444, 80)
-	detail.size = Vector2(180, 324)
-	detail.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 8))
+	detail.position = Vector2(576, 94)
+	detail.size = Vector2(288, 292)
+	detail.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 4))
 	panel.add_child(detail)
 
 	_d_icon = TextureRect.new()
-	_d_icon.position = Vector2(14, 12)
-	_d_icon.size = Vector2(48, 48)
+	_d_icon.position = Vector2(14, 14)
+	_d_icon.size = Vector2(52, 52)
 	_d_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_d_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_d_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_d_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	detail.add_child(_d_icon)
 
-	_d_name = _label("", 13)
-	_d_name.position = Vector2(70, 12)
-	_d_name.size = Vector2(96, 46)
+	_d_name = _label("", 15)
+	_d_name.position = Vector2(78, 14)
+	_d_name.size = Vector2(196, 44)
 	_d_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.add_child(_d_name)
 
-	_d_meta = _label("", 11)
-	_d_meta.position = Vector2(14, 66)
-	_d_meta.size = Vector2(152, 44)
+	_d_meta = _label("", 12)
+	_d_meta.position = Vector2(14, 76)
+	_d_meta.size = Vector2(260, 38)
 	_d_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_d_meta.modulate = Color(1, 1, 1, 0.85)
+	_d_meta.modulate = Color(1, 1, 1, 0.82)
 	detail.add_child(_d_meta)
 
-	_d_owned = _label("", 11)
-	_d_owned.position = Vector2(14, 112)
-	_d_owned.size = Vector2(152, 18)
+	_d_owned = _label("", 12)
+	_d_owned.position = Vector2(14, 118)
+	_d_owned.size = Vector2(260, 20)
 	_d_owned.modulate = Color(1, 1, 1, 0.7)
 	detail.add_child(_d_owned)
 
-	_minus_btn = _btn("-", Vector2(14, 140), Vector2(32, 30))
+	_minus_btn = _btn("-", Vector2(14, 146), Vector2(40, 32), 16)
 	_minus_btn.pressed.connect(_on_minus)
 	detail.add_child(_minus_btn)
 
+	var qty_box := Panel.new()
+	qty_box.position = Vector2(58, 146)
+	qty_box.size = Vector2(76, 32)
+	qty_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qty_box.add_theme_stylebox_override("panel", _sb(Color(0.11, 0.10, 0.09, 0.98), COL_CARD_BORDER, 1, 3))
+	detail.add_child(qty_box)
+
 	_qty_label = _label("1", 16)
-	_qty_label.position = Vector2(50, 140)
-	_qty_label.size = Vector2(80, 30)
+	_qty_label.position = Vector2(58, 146)
+	_qty_label.size = Vector2(76, 32)
 	_qty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_qty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail.add_child(_qty_label)
 
-	_plus_btn = _btn("+", Vector2(134, 140), Vector2(32, 30))
+	_plus_btn = _btn("+", Vector2(138, 146), Vector2(40, 32), 16)
 	_plus_btn.pressed.connect(_on_plus)
 	detail.add_child(_plus_btn)
 
-	_max_btn = _btn("Maks", Vector2(50, 176), Vector2(80, 26), 11)
+	_max_btn = _btn("Maks", Vector2(184, 146), Vector2(90, 32), 13)
 	_max_btn.pressed.connect(_on_max_qty)
 	detail.add_child(_max_btn)
 
-	_total_label = _label("", 12)
-	_total_label.position = Vector2(14, 208)
-	_total_label.size = Vector2(152, 18)
-	_total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_total_label = _label("", 13)
+	_total_label.position = Vector2(14, 192)
+	_total_label.size = Vector2(260, 20)
 	_total_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72))
 	detail.add_child(_total_label)
 
-	_action_btn = _btn("Beli [Enter]", Vector2(14, 234), Vector2(152, 36), 13)
+	_action_btn = _btn("Beli [Enter]", Vector2(14, 222), Vector2(260, 46), 15)
 	_action_btn.pressed.connect(_on_action)
 	detail.add_child(_action_btn)
-
-	_detail_hint = _label("Hover baris untuk lihat detail", 10)
-	_detail_hint.position = Vector2(14, 280)
-	_detail_hint.size = Vector2(152, 32)
-	_detail_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_detail_hint.modulate = Color(1, 1, 1, 0.5)
-	detail.add_child(_detail_hint)
 
 # --- lifecycle ---
 
@@ -459,10 +468,11 @@ func _build_sell() -> void:
 func _header(text: String) -> void:
 	var l := _label(text, 12)
 	l.add_theme_color_override("font_color", COL_GOLD)
+	l.custom_minimum_size = Vector2(0, 20)
 	_list.add_child(l)
 
 func _placeholder_row(text: String) -> void:
-	var l := _label(text, 11)
+	var l := _label(text, 12)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.modulate = Color(1, 1, 1, 0.6)
 	_list.add_child(l)
@@ -475,9 +485,9 @@ func _add_row(kind: String, id: String) -> void:
 	b.custom_minimum_size = Vector2(0, ROW_H)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var normal := _sb(COL_ROW_BG, COL_ROW_BORDER, 1, 5)
-	var hover := _sb(Color(0.21, 0.18, 0.14, 1.0), COL_GOLD, 1, 5)
-	var sel := _sb(COL_ROW_SEL, COL_GOLD, 2, 5)
+	var normal := _sb(COL_ROW_BG, COL_ROW_BORDER, 1, 3)
+	var hover := _sb(Color(0.21, 0.18, 0.14, 0.98), COL_GOLD, 1, 3)
+	var sel := _sb(COL_ROW_SEL, COL_GOLD, 2, 3)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", sel)
@@ -491,38 +501,41 @@ func _add_row(kind: String, id: String) -> void:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.position = Vector2(6, 5)
-	icon.size = Vector2(24, 24)
+	icon.position = Vector2(8, 6)
+	icon.size = Vector2(28, 28)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(icon)
 
-	var name_lbl := _label(DataManager.display_name(id), 12)
+	var name_lbl := _label(DataManager.display_name(id), 13)
 	name_lbl.anchor_right = 1.0
-	name_lbl.offset_left = 36.0
-	name_lbl.offset_right = -104.0
-	name_lbl.offset_top = 8.0
-	name_lbl.offset_bottom = 26.0
+	name_lbl.offset_left = 44.0
+	name_lbl.offset_right = -128.0
+	name_lbl.offset_top = 10.0
+	name_lbl.offset_bottom = 30.0
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_lbl.clip_text = true
 	b.add_child(name_lbl)
 
-	var qty_lbl := _label("", 11)
+	var qty_lbl := _label("", 12)
 	qty_lbl.anchor_left = 1.0
 	qty_lbl.anchor_right = 1.0
-	qty_lbl.offset_left = -100.0
-	qty_lbl.offset_right = -58.0
-	qty_lbl.offset_top = 9.0
-	qty_lbl.offset_bottom = 25.0
+	qty_lbl.offset_left = -126.0
+	qty_lbl.offset_right = -72.0
+	qty_lbl.offset_top = 10.0
+	qty_lbl.offset_bottom = 30.0
+	qty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	qty_lbl.modulate = Color(1, 1, 1, 0.7)
 	b.add_child(qty_lbl)
 
-	var price_lbl := _label("", 12)
+	var price_lbl := _label("", 13)
 	price_lbl.anchor_left = 1.0
 	price_lbl.anchor_right = 1.0
-	price_lbl.offset_left = -56.0
-	price_lbl.offset_right = -8.0
-	price_lbl.offset_top = 8.0
-	price_lbl.offset_bottom = 26.0
+	price_lbl.offset_left = -68.0
+	price_lbl.offset_right = -10.0
+	price_lbl.offset_top = 10.0
+	price_lbl.offset_bottom = 30.0
+	price_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
 	b.add_child(price_lbl)
@@ -586,7 +599,6 @@ func _refresh_detail() -> void:
 		_max_btn.disabled = true
 		_action_btn.disabled = true
 		_action_btn.text = "Beli [Enter]" if _tab == "buy" else "Jual [Enter]"
-		_detail_hint.text = "Pilih baris di daftar"
 		return
 
 	var id := _sel_id
@@ -633,7 +645,6 @@ func _refresh_detail() -> void:
 			_total_label.text = "Tidak ada stok"
 	else:
 		_total_label.text = "Total: %d koin" % (_qty * unit)
-	_detail_hint.text = "Klik baris / [↑↓] ganti item"
 
 func _max_qty() -> int:
 	if _sel_id == "":
@@ -736,6 +747,23 @@ func _label(text: String, font_size: int) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
+func _tab_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = true
+	b.button_group = _group
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", COL_TEXT)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_stylebox_override("normal", _sb(Color(0.15, 0.13, 0.11, 0.98), COL_CARD_BORDER, 1, 3))
+	b.add_theme_stylebox_override("hover", _sb(Color(0.21, 0.18, 0.14, 0.98), Color(0.62, 0.50, 0.32, 1.0), 1, 3))
+	b.add_theme_stylebox_override("pressed", _sb(COL_ROW_SEL, COL_GOLD, 2, 3))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
 func _btn(text: String, pos: Vector2, size: Vector2, font_size: int = 13) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -745,4 +773,13 @@ func _btn(text: String, pos: Vector2, size: Vector2, font_size: int = 13) -> But
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
+	b.add_theme_stylebox_override("normal", _sb(Color(0.17, 0.15, 0.12, 0.98), COL_CARD_BORDER, 1, 3))
+	b.add_theme_stylebox_override("hover", _sb(Color(0.27, 0.22, 0.14, 0.98), COL_GOLD, 2, 3))
+	b.add_theme_stylebox_override("pressed", _sb(Color(0.32, 0.26, 0.16, 0.98), COL_GOLD, 2, 3))
+	b.add_theme_stylebox_override("disabled", _sb(Color(0.11, 0.10, 0.09, 0.9), Color(0.28, 0.23, 0.17, 1.0), 1, 3))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return b

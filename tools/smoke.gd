@@ -557,43 +557,106 @@ func _test_menu(fails: Array[String]) -> void:
 			fails.append("MenuUI." + fn + " tidak ada")
 	if MenuUI.is_open():
 		fails.append("MenuUI harus tertutup saat mulai")
-	for label in ["Lanjut", "Pengaturan", "Bantuan", "Simpan [F5]", "Kembali ke Home", "Keluar Game"]:
+	for label in ["Lanjut", "Pengaturan", "Bantuan", "Kembali ke Home", "Keluar Game"]:
 		if not MenuUI.has_button(label):
 			fails.append("tombol menu jeda hilang: " + label)
-	for key in ["[WASD]", "[F]", "[B]", "[F5]", "[Esc]", "[Space]"]:
+	if MenuUI.has_button("Simpan [F5]") or MenuUI._buttons.has("Simpan"):
+		fails.append("tombol Simpan [F5] harus dihapus dari menu jeda")
+	if MenuUI.get("_status_label") != null:
+		fails.append("status label Simpan harus dihapus dari menu jeda")
+	for child in MenuUI._pause_box.get_children():
+		if child is Label and (child as Label).text.contains("[Esc]"):
+			fails.append("hint [Esc] lanjut bermain harus dihapus dari panel jeda")
+	for key in ["[WASD]", "[F]", "[B]", "[Esc]", "[X]", "[Space]"]:
 		if not MenuUI.help_text().contains(key):
 			fails.append("teks bantuan harus menyebut " + key)
 
-	# [Esc] diabaikan saat mancing / UI lain terbuka (biar handler lama yang jalan)
+	# [Esc] saat mancing/minigame = pause (state dibekukan); Esc lagi lanjut
 	GameManager.fishing_active = true
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
+	if not MenuUI.is_open() or not tree.paused:
+		fails.append("[Esc] saat mancing harus membuka menu jeda + pause")
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.is_open() or tree.paused:
-		fails.append("[Esc] saat mancing tidak boleh membuka menu")
+		fails.append("[Esc] kedua saat mancing harus menutup menu + unpause")
 	GameManager.fishing_active = false
 	GameManager.ui_open = true
-	MenuUI._unhandled_input(_press("cancel_fishing"))
-	if MenuUI.is_open() or tree.paused:
-		fails.append("[Esc] saat ui_open=true tidak boleh membuka menu")
-	GameManager.ui_open = false
 	GameUI.minigame.visible = true
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
+	if not MenuUI.is_open() or not tree.paused:
+		fails.append("[Esc] saat minigame terbuka harus membuka menu jeda + pause")
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.is_open() or tree.paused:
-		fails.append("[Esc] saat minigame terbuka tidak boleh membuka menu")
+		fails.append("[Esc] kedua saat minigame harus menutup menu + unpause")
+	GameManager.ui_open = false
 	GameUI.minigame.visible = false
+	# tas/toko: [Esc] tetap menutup UI itu, bukan membuka menu jeda
 	GameUI.bag.open()
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.is_open() or tree.paused:
 		fails.append("[Esc] saat tas terbuka tidak boleh membuka menu")
-	GameUI.bag.close()
+	GameUI._unhandled_input(_press("cancel_fishing"))
+	if GameUI.bag.visible:
+		fails.append("[Esc] saat tas terbuka harus menutup tas")
+	GameUI.open_shop()
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] saat toko terbuka tidak boleh membuka menu")
+	GameUI._unhandled_input(_press("cancel_fishing"))
+	if GameUI.shop.visible:
+		fails.append("[Esc] saat toko terbuka harus menutup toko")
+	GameManager.ui_open = false
 
 	# [Esc] saat senggang: buka menu + pause
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if not MenuUI.is_open():
 		fails.append("[Esc] saat senggang harus membuka menu jeda")
 	if not tree.paused:
 		fails.append("menu jeda harus mem-pause SceneTree")
 	if MenuUI.view != MenuUI.VIEW_PAUSE:
 		fails.append("view awal menu harus pause, dapat '%s'" % MenuUI.view)
+	if get_viewport().gui_get_focus_owner() != MenuUI._buttons["Lanjut"]:
+		fails.append("fokus awal panel jeda harus di Lanjut")
+	# Navigasi keyboard: hover mouse disembunyikan supaya tidak ada 2 tombol tampak aktif.
+	var pause_btn := MenuUI._buttons["Pengaturan"] as Button
+	var pause_norm: StyleBox = pause_btn.get_meta("_q_normal_sb")
+	var pause_hover: StyleBox = pause_btn.get_meta("_q_hover_sb")
+	MenuUI._input(_press_key(KEY_DOWN))
+	if not MenuUI._hover_suppressed:
+		fails.append("navigasi keyboard menu jeda harus menyembunyikan hover mouse")
+	if pause_btn.get_theme_stylebox("hover") != pause_norm:
+		fails.append("style hover tombol menu jeda harus sama dengan normal saat navigasi keyboard")
+	MenuUI._input(InputEventMouseMotion.new())
+	if MenuUI._hover_suppressed:
+		fails.append("gerakan mouse harus mengaktifkan hover menu jeda lagi")
+	if pause_btn.get_theme_stylebox("hover") != pause_hover:
+		fails.append("style hover tombol menu jeda harus kembali setelah mouse bergerak")
+
+	# Balik dari Pengaturan/Bantuan: fokus kembali ke tombol yang membukanya.
+	(MenuUI._buttons["Pengaturan"] as Button).pressed.emit()
+	if MenuUI.view != MenuUI.VIEW_SETTINGS:
+		fails.append("tombol Pengaturan panel jeda harus membuka Pengaturan")
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.view != MenuUI.VIEW_PAUSE:
+		fails.append("[Esc] dari Pengaturan harus balik ke panel jeda")
+	if get_viewport().gui_get_focus_owner() != MenuUI._buttons["Pengaturan"]:
+		fails.append("fokus panel jeda harus balik ke Pengaturan, bukan Lanjut")
+	(MenuUI._buttons["Bantuan"] as Button).pressed.emit()
+	if MenuUI.view != MenuUI.VIEW_HELP:
+		fails.append("tombol Bantuan panel jeda harus membuka Bantuan")
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.view != MenuUI.VIEW_PAUSE:
+		fails.append("[Esc] dari Bantuan harus balik ke panel jeda")
+	if get_viewport().gui_get_focus_owner() != MenuUI._buttons["Bantuan"]:
+		fails.append("fokus panel jeda harus balik ke Bantuan, bukan Lanjut")
+	# open_settings/open_help yang dipanggil langsung tetap mengingat tombol yang fokus.
+	(MenuUI._buttons["Keluar"] as Button).grab_focus()
+	MenuUI.open_settings()
+	MenuUI._input(_press("cancel_fishing"))
+	if get_viewport().gui_get_focus_owner() != MenuUI._buttons["Keluar"]:
+		fails.append("open_settings langsung harus balik fokus ke tombol yang sedang fokus")
+	# siapkan fokus awal Lanjut untuk rangkaian tes berikutnya
+	(MenuUI._buttons["Lanjut"] as Button).grab_focus()
 
 	# Panel Pengaturan: hanya Musik & SFX (tanpa Master), slider tersinkron, toggle fullscreen
 	MenuUI.open_settings()
@@ -619,24 +682,37 @@ func _test_menu(fails: Array[String]) -> void:
 		fails.append("toggle fullscreen balik ke windowed harus update SettingsManager")
 
 	# [Esc] di sub-panel balik ke panel jeda (tidak menutup menu)
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_PAUSE or not tree.paused:
 		fails.append("[Esc] di pengaturan harus balik ke panel jeda")
 	MenuUI.open_help()
 	if MenuUI.view != MenuUI.VIEW_HELP:
 		fails.append("open_help harus pindah ke view help")
-	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL:
-		fails.append("bantuan harus membuka tab tutorial mancing")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_BASICS:
+		fails.append("bantuan harus membuka tab Dasar")
 	var tutorial_tabs: Array = MenuUI.tutorial_tabs()
 	if tutorial_tabs.size() < 5:
 		fails.append("panel bantuan harus punya minimal 5 tutorial, dapat %d" % tutorial_tabs.size())
+	var expected_tab_order := [
+		MenuUI.HELP_TAB_BASICS, MenuUI.HELP_TAB_BAG, MenuUI.HELP_TAB_SHOP,
+		MenuUI.HELP_TAB_TUTORIAL, MenuUI.HELP_TAB_UNLOCK,
+	]
+	if tutorial_tabs != expected_tab_order:
+		fails.append("urutan tab bantuan harus Dasar-Tas-Toko-Mancing-Loket, dapat %s" % str(tutorial_tabs))
 	if not MenuUI._help_tab_buttons.has(MenuUI.HELP_TAB_CONTROLS):
 		fails.append("panel bantuan harus tetap punya tab Kontrol")
 	if MenuUI._help_tabs != null and MenuUI._help_tabs.get_child_count() != tutorial_tabs.size() + 1:
 		fails.append("jumlah tombol tab harus = semua tutorial + Kontrol")
+	if MenuUI._help_tabs != null and MenuUI._help_tabs.get_child_count() > 0:
+		var first_tab_btn := MenuUI._help_tabs.get_child(0) as Button
+		var last_tab_btn := MenuUI._help_tabs.get_child(MenuUI._help_tabs.get_child_count() - 1) as Button
+		if first_tab_btn == null or first_tab_btn.text != "Dasar":
+			fails.append("tab pertama bantuan harus Dasar")
+		if last_tab_btn == null or last_tab_btn.text != "Kontrol":
+			fails.append("tab terakhir bantuan harus Kontrol")
 	var tutorial_tokens := {
 		MenuUI.HELP_TAB_TUTORIAL: ["[F]", "!"],
-		MenuUI.HELP_TAB_BASICS: ["[WASD]", "[F]", "[B]", "[Esc]"],
+		MenuUI.HELP_TAB_BASICS: ["[WASD]", "[F]", "[B]", "[Esc]", "[X]"],
 		MenuUI.HELP_TAB_BAG: ["[B]", "[E]", "Buang 1"],
 		MenuUI.HELP_TAB_SHOP: ["[Q]", "[R]", "[-]", "[+]", "[Enter]", "[F]", "[Esc]"],
 		MenuUI.HELP_TAB_UNLOCK: ["[F]", "2.000", "5.000"],
@@ -738,7 +814,7 @@ func _test_menu(fails: Array[String]) -> void:
 		fails.append("tab Tutorial harus menampilkan animasi + langkah")
 	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL or MenuUI._tutorial_demo == null or not MenuUI._tutorial_demo.is_running():
 		fails.append("kembali ke tab Tutorial harus menjalankan demo mancing lagi")
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_PAUSE:
 		fails.append("[Esc] di bantuan harus balik ke panel jeda")
 	for tab_v in tutorial_tabs:
@@ -746,19 +822,12 @@ func _test_menu(fails: Array[String]) -> void:
 		if demo_c != null and demo_c.is_running():
 			fails.append("animasi tutorial '%s' harus berhenti saat panel bantuan ditutup" % str(tab_v))
 
-	# tombol Simpan: simpan + status label
+	# menu jeda tidak lagi punya tombol/status Simpan (autosave & shortcut F5 tetap jalan)
 	SaveManager.save_on_exit = false
 	SaveManager.autosave_enabled = false
-	GameManager.coins = 555
-	MenuUI._buttons["Simpan"].pressed.emit()
-	var saved = _read_save()
-	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 555:
-		fails.append("tombol Simpan harus menyimpan koin terbaru")
-	if MenuUI._status_label.text != SaveManager.MSG_SAVED:
-		fails.append("tombol Simpan harus menampilkan status '%s', dapat '%s'" % [SaveManager.MSG_SAVED, MenuUI._status_label.text])
 
 	# [Esc] di panel jeda: tutup + unpause
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.is_open() or tree.paused:
 		fails.append("[Esc] di panel jeda harus menutup menu dan unpause")
 
@@ -776,8 +845,8 @@ func _test_menu(fails: Array[String]) -> void:
 	MenuUI.open()
 	MenuUI.quit_allowed = false
 	MenuUI.quit_game()
-	saved = _read_save()
-	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 4321:
+	var saved_quit = _read_save()
+	if typeof(saved_quit) != TYPE_DICTIONARY or int(saved_quit.get("coins", -1)) != 4321:
 		fails.append("quit_game harus menyimpan state terakhir (koin 4321)")
 	MenuUI.quit_allowed = true
 	MenuUI.close()
@@ -788,8 +857,8 @@ func _test_menu(fails: Array[String]) -> void:
 	MenuUI.open()
 	MenuUI.change_scene_allowed = false
 	MenuUI.go_home()
-	saved = _read_save()
-	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("coins", -1)) != 1234:
+	var saved_home = _read_save()
+	if typeof(saved_home) != TYPE_DICTIONARY or int(saved_home.get("coins", -1)) != 1234:
 		fails.append("go_home harus menyimpan state terakhir (koin 1234)")
 	if MenuUI.is_open() or tree.paused:
 		fails.append("go_home harus menutup menu & unpause")
@@ -862,6 +931,10 @@ func _test_home(fails: Array[String]) -> void:
 	var home_panel := home.get_node_or_null("%MenuPanel") as Control
 	if home_panel == null or home_panel.custom_minimum_size.x < 420.0:
 		fails.append("MenuPanel Home harus punya lebar minimum 420")
+	if home_panel != null:
+		var panel_sb := home_panel.get_theme_stylebox("panel") as StyleBoxFlat
+		if panel_sb == null or panel_sb.bg_color.a < 0.999:
+			fails.append("panel Home harus opaque (alpha 1) supaya map yang bergerak tidak tembus dan UI tampak stabil")
 	var home_title := home.get_node_or_null("%Title") as Label
 	if home_title == null or home_title.theme_type_variation != &"HomeTitle":
 		fails.append("judul Home harus pakai variasi HomeTitle")
@@ -873,6 +946,22 @@ func _test_home(fails: Array[String]) -> void:
 			fails.append("tombol Home %s harus 360x42" % label)
 	if (home._buttons["Lanjut"] as Button).theme_type_variation != &"PrimaryButton":
 		fails.append("tombol Lanjut Home harus pakai variasi PrimaryButton")
+	if home_root != null and home_root.theme != null:
+		var th2 := home_root.theme
+		var pb_normal := th2.get_stylebox("normal", "PrimaryButton") as StyleBoxFlat
+		var pb_hover := th2.get_stylebox("hover", "PrimaryButton") as StyleBoxFlat
+		var btn_normal := th2.get_stylebox("normal", "Button") as StyleBoxFlat
+		var btn_hover := th2.get_stylebox("hover", "Button") as StyleBoxFlat
+		var focus_sb := th2.get_stylebox("focus", "Button") as StyleBoxFlat
+		if pb_normal == null or pb_hover == null or btn_normal == null or btn_hover == null or focus_sb == null:
+			fails.append("stylebox PrimaryButton/Button normal/hover/focus harus ada")
+		else:
+			if pb_normal.bg_color != btn_normal.bg_color or pb_normal.border_color != btn_normal.border_color or pb_normal.border_width_left != btn_normal.border_width_left:
+				fails.append("PrimaryButton normal harus sama dengan tombol Home lain (tidak ada tombol tampak aktif kedua)")
+			if pb_hover.bg_color != btn_hover.bg_color or pb_hover.border_color != btn_hover.border_color:
+				fails.append("PrimaryButton hover harus sama dengan tombol Home lain")
+			if pb_normal.border_color == focus_sb.border_color and pb_normal.border_width_left >= focus_sb.border_width_left:
+				fails.append("border PrimaryButton normal tidak boleh sama dengan focus (biar tidak 2 tombol tampak ter-highlight)")
 
 	# tanpa progress: Lanjut nonaktif
 	SaveManager.delete_save()
@@ -889,8 +978,93 @@ func _test_home(fails: Array[String]) -> void:
 	if not home._save_info.text.contains("777"):
 		fails.append("info save di Home harus menampilkan koin terbaru")
 
+	# navigasi keyboard Home: semua panah pindah fokus antar tombol (satu langkah,
+	# lewati disabled, clamp di ujung), Enter menjalankan tombol
+	home._focus_default()
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("fokus awal Home harus di tombol Lanjut saat ada progress")
+	home._input(_press("ui_left"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("panah kiri di tombol pertama Home harus clamp")
+	home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
+		fails.append("panah bawah di Home harus pindah ke Mulai Baru")
+	home._input(_press("ui_left"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("panah kiri di Home harus pindah ke tombol sebelumnya")
+	home._input(_press("ui_right"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
+		fails.append("panah kanan di Home harus pindah ke tombol berikutnya")
+	home._input(_press("ui_up"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("panah atas di Home harus balik ke Lanjut")
+	home._input(_press("ui_up"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("panah atas di tombol pertama Home harus clamp")
+	for i in 10:
+		home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Keluar"]:
+		fails.append("panah bawah berulang di Home harus clamp di Keluar")
+	for i in 10:
+		home._input(_press("ui_right"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Keluar"]:
+		fails.append("panah kanan berulang di Home harus clamp di Keluar")
+	SaveManager.has_progress = false
+	home._refresh_save_info()
+	home._focus_default()
+	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
+		fails.append("fokus awal Home harus melewati Lanjut yang disabled")
+	home._input(_press("ui_up"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
+		fails.append("panah atas di Home harus melewati Lanjut yang disabled")
+	SaveManager.save_game(false)
+	home._refresh_save_info()
+	home._focus_default()
+	home._input(_press("ui_down"))
+	home._input(_press("ui_down"))
+	if get_viewport().gui_get_focus_owner() != home._buttons["Pengaturan"]:
+		fails.append("fokus Home harus di Pengaturan sebelum tes Enter")
+	var enter_probe := {"count": 0, "handled": false}
+	var probe := func():
+		enter_probe["count"] += 1
+		enter_probe["handled"] = home.is_inside_tree() and home.get_viewport() != null and home.get_viewport().is_input_handled()
+	(home._buttons["Pengaturan"] as Button).pressed.connect(probe)
+	home._input(_press("ui_accept"))
+	(home._buttons["Pengaturan"] as Button).pressed.disconnect(probe)
+	if MenuUI.view != MenuUI.VIEW_SETTINGS:
+		fails.append("Enter di Home harus menjalankan tombol Pengaturan")
+	if int(enter_probe["count"]) != 1:
+		fails.append("Enter di Home harus memicu aksi tombol tepat sekali, dapat %d" % int(enter_probe["count"]))
+	if not bool(enter_probe["handled"]):
+		fails.append("event Enter harus ditandai handled sebelum aksi tombol dijalankan (agar Lanjut ganti scene tidak error)")
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.is_open():
+		fails.append("Esc harus menutup Pengaturan dari Home")
+	if get_viewport().gui_get_focus_owner() != home._buttons["Pengaturan"]:
+		fails.append("fokus Home harus balik ke Pengaturan setelah menutup Pengaturan")
+	# Enter tanpa fokus memfokuskan + menjalankan tombol default
+	home._focus_default()
+	home._buttons["Lanjut"].disabled = true
+	home._buttons["Mulai Baru"].disabled = true
+	get_viewport().gui_release_focus()
+	var focus_probe := {"focused": false}
+	var on_focus := func(): focus_probe["focused"] = true
+	(home._buttons["Pengaturan"] as Button).focus_entered.connect(on_focus)
+	home._input(_press("ui_accept"))
+	(home._buttons["Pengaturan"] as Button).focus_entered.disconnect(on_focus)
+	if MenuUI.view != MenuUI.VIEW_SETTINGS:
+		fails.append("Enter di Home tanpa fokus harus menjalankan tombol default")
+	if not bool(focus_probe["focused"]):
+		fails.append("Enter tanpa fokus harus memfokuskan tombol default dulu")
+	# Panel Pengaturan langsung memfokuskan slider Musik (fokus pindah dari tombol)
+	if get_viewport().gui_get_focus_owner() != MenuUI._music_slider:
+		fails.append("membuka Pengaturan harus memfokuskan slider Musik")
+	MenuUI._input(_press("cancel_fishing"))
+	home._buttons["Mulai Baru"].disabled = false
+	home._refresh_save_info()
+
 	# [Esc] di Home tidak boleh membuka menu jeda
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.is_open() or get_tree().paused:
 		fails.append("[Esc] di Home tidak boleh membuka menu jeda")
 
@@ -898,32 +1072,54 @@ func _test_home(fails: Array[String]) -> void:
 	(home._buttons["Pengaturan"] as Button).pressed.emit()
 	if MenuUI.view != MenuUI.VIEW_SETTINGS:
 		fails.append("tombol Pengaturan Home harus membuka panel pengaturan")
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_NONE:
 		fails.append("[Esc] di pengaturan Home harus menutup panel")
+	if get_viewport().gui_get_focus_owner() != home._buttons["Pengaturan"]:
+		fails.append("fokus Home harus balik ke Pengaturan setelah panel Pengaturan ditutup")
 	(home._buttons["Bantuan"] as Button).pressed.emit()
 	if MenuUI.view != MenuUI.VIEW_HELP:
 		fails.append("tombol Bantuan Home harus membuka panel bantuan")
-	if MenuUI.help_tab() != MenuUI.HELP_TAB_TUTORIAL or MenuUI._tutorial_demo == null:
-		fails.append("Bantuan dari Home harus membuka tutorial mancing")
+	if MenuUI.help_tab() != MenuUI.HELP_TAB_BASICS or MenuUI._tutorial_demo == null:
+		fails.append("Bantuan dari Home harus membuka tab Dasar")
 	if MenuUI._help_tabs.get_child_count() != MenuUI.tutorial_tabs().size() + 1:
 		fails.append("Bantuan dari Home harus menampilkan semua tab tutorial + Kontrol")
 	if MenuUI._tutorial_demo != null and not MenuUI._tutorial_demo.is_running():
 		fails.append("animasi tutorial dari Home harus langsung berjalan")
-	MenuUI._unhandled_input(_press("cancel_fishing"))
+	MenuUI._input(_press("cancel_fishing"))
 	if MenuUI.view != MenuUI.VIEW_NONE or get_tree().paused:
 		fails.append("[Esc] di bantuan Home harus menutup panel tanpa pause")
+	if get_viewport().gui_get_focus_owner() != home._buttons["Bantuan"]:
+		fails.append("fokus Home harus balik ke Bantuan setelah panel Bantuan ditutup")
 	for tab_v in MenuUI.tutorial_tabs():
 		var hd: TutorialDemoBase = MenuUI.tutorial_demo(str(tab_v))
 		if hd != null and hd.is_running():
 			fails.append("animasi tutorial '%s' harus berhenti setelah Bantuan Home ditutup" % str(tab_v))
 
-	# Mulai Baru: baru reset setelah konfirmasi
+	# navigasi keyboard tidak boleh menyisakan hover tombol lama (mis. Lanjut tetap
+	# ter-highlight saat fokus pindah). Hover = normal sampai mouse benar-benar bergerak.
+	var lanjut_btn := home._buttons["Lanjut"] as Button
+	if not home._hover_suppressed:
+		fails.append("navigasi keyboard Home harus menyembunyikan hover mouse")
+	if lanjut_btn.get_theme_stylebox("hover") != lanjut_btn.get_theme_stylebox("normal"):
+		fails.append("style hover Lanjut harus sama dengan normal saat navigasi keyboard")
+	home._input(InputEventMouseMotion.new())
+	if home._hover_suppressed:
+		fails.append("gerakan mouse harus mengaktifkan hover Home lagi")
+	if lanjut_btn.get_theme_stylebox("hover") == lanjut_btn.get_theme_stylebox("normal"):
+		fails.append("style hover Lanjut harus kembali setelah mouse bergerak")
+
+	# Mulai Baru: baru reset setelah konfirmasi; batal dialog balik fokus ke Mulai Baru
 	GameManager.coins = 999
 	home._buttons["Mulai Baru"].pressed.emit()
 	if GameManager.coins != 999:
 		fails.append("Mulai Baru tidak boleh reset sebelum konfirmasi")
+	home._confirm_dialog.hide()
+	if get_viewport().gui_get_focus_owner() != home._buttons["Mulai Baru"]:
+		fails.append("fokus Home harus balik ke Mulai Baru setelah dialog dibatalkan")
+	home._buttons["Mulai Baru"].pressed.emit()
 	home._on_new_game_confirmed()
+	home._confirm_dialog.hide()
 	if GameManager.coins != GameManager.START_COINS:
 		fails.append("Mulai Baru (konfirmasi) harus reset koin ke %d, dapat %d" % [GameManager.START_COINS, GameManager.coins])
 	if not SaveManager.has_progress:
@@ -931,9 +1127,12 @@ func _test_home(fails: Array[String]) -> void:
 	if _read_save() == null:
 		fails.append("Mulai Baru harus menulis save baru")
 
-	# Lanjut: tidak reset state
+	# Lanjut lewat Enter: tidak reset state, dan tidak error walau aksi mengganti scene
 	GameManager.coins = 321
-	home._buttons["Lanjut"].pressed.emit()
+	home._focus_default()
+	if get_viewport().gui_get_focus_owner() != home._buttons["Lanjut"]:
+		fails.append("fokus Home harus di Lanjut sebelum tes Enter Lanjut")
+	home._input(_press("ui_accept"))
 	if GameManager.coins != 321:
 		fails.append("Lanjut tidak boleh mereset state")
 
@@ -1421,68 +1620,100 @@ func _run_interactive() -> void:
 			fails.append("Buang 1 harus menghapus Can dari tas")
 	else:
 		fails.append("gagal menambah Can untuk tes buang")
-	# profil: tanpa label Kekayaan, koin font 20, ikon koin & baris umpan rata kiri
+	GameManager.add_item("trash_can", 1)
+	gui.bag._refresh()
+	var can_x_idx := GameManager.bag_find("trash_can")
+	if can_x_idx >= 0:
+		gui.bag._on_slot_pressed(can_x_idx)
+		var ev_x := InputEventKey.new()
+		ev_x.keycode = KEY_X
+		ev_x.physical_keycode = KEY_X
+		ev_x.pressed = true
+		gui.bag._unhandled_input(ev_x)
+		if GameManager.bag_find("trash_can") >= 0:
+			fails.append("shortcut X harus membuang 1 item terpilih")
+	else:
+		fails.append("gagal menambah Can untuk tes shortcut X")
+	# profil gaya tutorial: kartu kiri dengan koin ringkas, sprite pemancing,
+	# dan 2 baris equip (Pancingan auto + Umpan aktif); tanpa daftar umpan lama.
 	if gui.bag.get("_wealth_label") != null:
 		fails.append("label Kekayaan harus dihapus dari profil tas")
-	if gui.bag._profile_coins.get_theme_font_size("font_size") != 20:
-		fails.append("font angka koin profil harus 20, dapat %d" % gui.bag._profile_coins.get_theme_font_size("font_size"))
-	if gui.bag._coin_icon.position.x != 14.0:
-		fails.append("ikon koin profil harus mulai di x=14, dapat %.1f" % gui.bag._coin_icon.position.x)
-	var first_bait_row: Button = gui.bag._bait_rows[0]
-	if first_bait_row.position.x != gui.bag._coin_icon.position.x:
-		fails.append("baris umpan harus rata kiri dengan ikon koin (%.1f vs %.1f)" % [first_bait_row.position.x, gui.bag._coin_icon.position.x])
-	# baris ringkasan umpan: klik = pasang/lepas
-	var bobber_row: int = gui.bag._bait_ids.find("bait_bobber")
-	if bobber_row < 0 or not gui.bag._bait_rows[bobber_row].visible:
-		fails.append("baris umpan Bobber yang dimiliki harus tampil di ringkasan")
-	if GameManager.is_bait_active("bait_worm"):
-		gui.bag._on_bait_row("bait_worm")
-	if GameManager.equipped_bait() != "":
-		fails.append("lepas umpan lewat baris ringkasan gagal")
-	gui.bag._on_bait_row("bait_bobber")
-	if GameManager.equipped_bait() != "bait_bobber":
-		fails.append("klik baris Bobber harus memasang Bobber")
-	gui.bag._on_bait_row("bait_bobber")
-	if GameManager.equipped_bait() != "":
-		fails.append("klik ulang baris Bobber harus melepas")
+	if gui.bag.get("_bait_rows") != null or gui.bag.get("_slot_badges") != null or gui.bag.get("_detail_hint") != null:
+		fails.append("sisa UI tas lama (baris umpan/badge E/hint detail) harus dihapus")
+	if gui.bag._card.position != gui.bag.CARD_POS or gui.bag._card.size != gui.bag.CARD_SIZE:
+		fails.append("kartu profil tas harus gaya tutorial di %s ukuran %s" % [str(gui.bag.CARD_POS), str(gui.bag.CARD_SIZE)])
+	var portrait_mid: float = gui.bag._portrait.position.x + gui.bag._portrait.size.x * 0.5
+	if gui.bag._portrait.texture == null or absf(portrait_mid - gui.bag.CARD_SIZE.x * 0.5) > 0.01:
+		fails.append("sprite pemancing harus berada di tengah kartu profil")
+	if gui.bag._grid.position != gui.bag.GRID_POS or gui.bag._grid.columns != 5:
+		fails.append("grid tas harus gaya tutorial 5 kolom di %s" % str(gui.bag.GRID_POS))
+	if gui.bag._detail_panel.position != gui.bag.DETAIL_POS or gui.bag._detail_panel.size != gui.bag.DETAIL_SIZE:
+		fails.append("strip detail tas harus gaya tutorial di %s ukuran %s" % [str(gui.bag.DETAIL_POS), str(gui.bag.DETAIL_SIZE)])
+	if gui.bag._coin_icon.position != Vector2(15, 42) or gui.bag._coin_icon.size != Vector2(24, 24):
+		fails.append("ikon koin profil harus 24x24 di (15,42), dapat %s %s" % [str(gui.bag._coin_icon.position), str(gui.bag._coin_icon.size)])
+	if gui.bag._profile_coins.get_theme_font_size("font_size") != 17:
+		fails.append("font angka koin profil harus 17, dapat %d" % gui.bag._profile_coins.get_theme_font_size("font_size"))
+	if gui.bag._rod_label.text != "Pancingan (auto)" or gui.bag._rod_icon.texture == null:
+		fails.append("baris pancingan profil harus 'Pancingan (auto)' dengan ikon")
+	# baris umpan profil mengikuti umpan aktif
+	var eq_bait := str(GameManager.equipped_bait())
+	if eq_bait != "":
+		GameManager.toggle_bait(eq_bait)
+	gui.bag._refresh()
+	if gui.bag._bait_label.text != "Umpan: —" or gui.bag._bait_icon.visible or not gui.bag._bait_empty.visible:
+		fails.append("baris umpan profil tanpa umpan harus 'Umpan: —', dapat '%s'" % gui.bag._bait_label.text)
+	GameManager.toggle_bait("bait_bobber")
+	gui.bag._refresh()
+	if gui.bag._bait_label.text != "Umpan: Bobber" or not gui.bag._bait_icon.visible or gui.bag._bait_empty.visible:
+		fails.append("baris umpan profil harus menampilkan umpan aktif Bobber, dapat '%s'" % gui.bag._bait_label.text)
+	GameManager.toggle_bait("bait_bobber")
+	gui.bag._refresh()
+	# UI tas bersih dari hint tombol; hanya tombol aksi yang memuat label shortcut.
+	if _collect_ui_texts(gui.bag, [gui.bag._bait_btn, gui.bag._discard_btn]).contains("["):
+		fails.append("UI tas tidak boleh memuat info tombol berkurung selain label aksi")
+	if gui.bag._discard_btn.text != "Buang 1 [X]":
+		fails.append("tombol buang harus 'Buang 1 [X]', dapat '%s'" % gui.bag._discard_btn.text)
 	# tombol Pakai/Lepas di detail: hanya untuk umpan
 	var bobber_idx := GameManager.bag_find("bait_bobber")
 	if bobber_idx >= 0:
 		gui.bag._on_slot_pressed(bobber_idx)
 		if not gui.bag._bait_btn.visible:
 			fails.append("tombol Pakai/Lepas harus muncul untuk umpan")
-		if gui.bag._bait_btn.text != "Pakai":
-			fails.append("tombol umpan harus 'Pakai' saat belum aktif, dapat '%s'" % gui.bag._bait_btn.text)
+		if gui.bag._bait_btn.text != "Pakai [E]":
+			fails.append("tombol umpan harus 'Pakai [E]' saat belum aktif, dapat '%s'" % gui.bag._bait_btn.text)
 		gui.bag._on_bait_action()
-		if GameManager.equipped_bait() != "bait_bobber" or gui.bag._bait_btn.text != "Lepas":
-			fails.append("tombol Pakai harus mengaktifkan umpan & berubah jadi Lepas")
+		if GameManager.equipped_bait() != "bait_bobber" or gui.bag._bait_btn.text != "Lepas [E]":
+			fails.append("tombol Pakai [E] harus mengaktifkan umpan & berubah jadi Lepas [E]")
+		if gui.bag._bait_label.text != "Umpan: Bobber":
+			fails.append("profil harus ikut update saat umpan dipasang lewat tombol")
 		gui.bag._on_bait_action()
 		if GameManager.equipped_bait() != "":
 			fails.append("tombol Lepas harus melepas umpan")
 	else:
 		fails.append("gagal menemukan Bobber untuk tes tombol Pakai")
-	# E di tas: pasang/lepas umpan slot terpilih; badge E emas di grid
+	# E di tas: pasang/lepas umpan slot terpilih (tanpa badge E di grid)
 	if bobber_idx >= 0:
 		gui.bag._on_slot_pressed(bobber_idx)
 		gui._unhandled_input(_press("equip_toggle"))
 		if GameManager.equipped_bait() != "bait_bobber":
 			fails.append("E di tas harus memasang umpan slot terpilih")
-		if gui.bag._bait_btn.text != "Lepas":
-			fails.append("tombol detail harus 'Lepas' setelah E memasang umpan")
-		var badge_idx := GameManager.bag_find("bait_bobber")
-		if badge_idx < 0 or not gui.bag._slot_badges[badge_idx].visible or gui.bag._slot_badges[badge_idx].text != "E":
-			fails.append("badge E emas harus tampil di slot umpan aktif")
+		if gui.bag._bait_btn.text != "Lepas [E]":
+			fails.append("tombol detail harus 'Lepas [E]' setelah E memasang umpan")
+		if gui.bag._bait_label.text != "Umpan: Bobber":
+			fails.append("baris umpan profil harus menampilkan Bobber aktif setelah E")
 		gui._unhandled_input(_press("equip_toggle"))
 		if GameManager.equipped_bait() != "":
 			fails.append("E kedua di tas harus melepas umpan")
-		if badge_idx >= 0 and gui.bag._slot_badges[badge_idx].visible:
-			fails.append("badge E harus hilang setelah umpan dilepas")
+		if gui.bag._bait_label.text != "Umpan: —":
+			fails.append("baris umpan profil harus kembali kosong setelah dilepas")
 	# ikan & pancingan tidak punya logika equip
 	var rod_idx := GameManager.bag_find("rod_basic")
 	if rod_idx >= 0:
 		gui.bag._on_slot_pressed(rod_idx)
 		if gui.bag._bait_btn.visible:
 			fails.append("pancingan tidak boleh punya tombol Pakai/Lepas")
+		if not gui.bag._detail_meta.text.contains("Pancingan"):
+			fails.append("detail pancingan harus menyebut Pancingan")
 		gui._unhandled_input(_press("equip_toggle"))
 		if GameManager.equipped_bait() != "":
 			fails.append("E pada pancingan tidak boleh mengubah umpan aktif")
@@ -1570,7 +1801,7 @@ func _run_interactive() -> void:
 	z_shop.free()
 	pl._zones = []
 
-	# zona mancing asli: F mulai CAST_IDLE, gerak terkunci, B diblok, Esc batal tanpa potong umpan
+	# zona mancing asli: F mulai CAST_IDLE, gerak terkunci, B diblok
 	var zone_scn = load("res://Scripts/World/FishingZone.gd")
 	var zone = zone_scn.new()
 	zone.map_id = "map_1"
@@ -1592,11 +1823,25 @@ func _run_interactive() -> void:
 	gui._unhandled_input(_press("toggle_bag"))
 	if gui.bag.visible:
 		fails.append("tas tidak boleh dibuka saat mancing")
-	pl._unhandled_input(_press("cancel_fishing"))
+	# [Esc] saat mancing = menu jeda (state dibekukan), bukan batal mancing
+	MenuUI._input(_press("cancel_fishing"))
+	if not MenuUI.is_open() or not tree.paused:
+		fails.append("[Esc] saat mancing harus membuka menu jeda + pause")
+	if pl._machine.state != pl._machine.State.CAST_IDLE:
+		fails.append("[Esc] saat mancing tidak boleh membatalkan mancing")
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] kedua saat mancing harus menutup jeda + unpause")
+	if pl._machine.state != pl._machine.State.CAST_IDLE:
+		fails.append("setelah jeda, mancing harus lanjut (state CAST_IDLE)")
+	# [X] batalkan mancing (pengganti [Esc]) tanpa potong umpan
+	MenuUI._input(_press_key(KEY_X))
 	if pl._machine.state != pl._machine.State.IDLE:
-		fails.append("Esc harus membatalkan mancing")
+		fails.append("[X] harus membatalkan mancing")
 	if _bait_qty("bait_worm") != bait_before:
-		fails.append("Esc saat CAST_IDLE tidak boleh memotong umpan")
+		fails.append("[X] saat CAST_IDLE tidak boleh memotong umpan")
+	if SFX.last_played != "escape":
+		fails.append("[X] batal mancing harus memutar SFX escape, dapat '%s'" % SFX.last_played)
 	gui._process(0.0)
 	gui._unhandled_input(_press("toggle_bag"))
 	if not gui.bag.visible:
@@ -1607,7 +1852,13 @@ func _run_interactive() -> void:
 	# toko: 2 tab (Beli/Jual), list + panel detail, stepper jumlah, dialog, Esc/F tutup
 	var shop_zone_scn = load("res://Scripts/World/ShopZone.gd")
 	var sz = shop_zone_scn.new()
+	# Dialog aktif di map_main.tscn (ShopZone): set yang dipakai in-game.
+	sz.hello_lines.assign(["Selamat datang!"])
+	sz.buy_lines.assign(["Mantap, mampir lagi mas!"])
+	sz.sell_lines.assign(["Loh ya boleh lah wong ditawarin."])
 	tree.root.add_child(sz)
+	if gui.shop.DEFAULT_HELLO != "Selamat datang!" or gui.shop.DEFAULT_BUY != "Mantap, mampir lagi mas!" or gui.shop.DEFAULT_SELL != "Loh ya boleh lah wong ditawarin.":
+		fails.append("dialog fallback ShopUI harus sama dengan dialog ShopZone aktif di map")
 	GameManager.coins = 50
 	GameManager.bag.clear()
 	GameManager.active_bait = ""
@@ -1619,8 +1870,20 @@ func _run_interactive() -> void:
 		fails.append("open_shop harus menampilkan ShopUI")
 	if gui.shop._tab != "buy":
 		fails.append("ShopUI harus mulai di tab Beli")
-	if gui.shop._dialogue_label.text != "welcomeeee!!":
-		fails.append("dialog default toko harus 'welcomeeee!!', dapat '%s'" % gui.shop._dialogue_label.text)
+	if gui.shop._dialogue_label.text != "Selamat datang!":
+		fails.append("dialog default toko harus 'Selamat datang!', dapat '%s'" % gui.shop._dialogue_label.text)
+	if gui.shop._tab_buy.text != "Beli [Q]" or gui.shop._tab_sell.text != "Jual [R]":
+		fails.append("tab toko harus 'Beli [Q]' / 'Jual [R]', dapat '%s' / '%s'" % [gui.shop._tab_buy.text, gui.shop._tab_sell.text])
+	if gui.shop._hint_label == null or not gui.shop._hint_label.text.contains("Panah pilih"):
+		fails.append("hint baris atas toko harus kembali (Panah pilih · Enter aksi · [F]/[Esc] tutup)")
+	var shop_texts := _collect_ui_texts(gui.shop)
+	for token in ["[Q]", "[R]", "[Enter]", "[F]", "[Esc]"]:
+		if not shop_texts.contains(token):
+			fails.append("UI toko harus menampilkan shortcut %s" % token)
+	if gui.shop._keeper_label == null or gui.shop._keeper_label.text == "":
+		fails.append("box dialog keeper toko harus tetap ada")
+	if gui.shop.PANEL_W < 800.0 or gui.shop.PANEL_H < 380.0:
+		fails.append("panel toko gaya tutorial harus cukup besar, dapat %sx%s" % [str(gui.shop.PANEL_W), str(gui.shop.PANEL_H)])
 	# baris beli: 3 umpan + rod_pro (rod_basic yang sudah dimiliki tidak dijual)
 	var buy_ids: Array = []
 	for r in gui.shop._rows:
@@ -1665,6 +1928,8 @@ func _run_interactive() -> void:
 	gui.shop._select("buy", "bait_bobber")
 	if gui.shop._d_name.text != "Bobber":
 		fails.append("detail Beli harus menampilkan nama item, dapat '%s'" % gui.shop._d_name.text)
+	if gui.shop._action_btn.text != "Beli [Enter]":
+		fails.append("tombol aksi beli harus 'Beli [Enter]', dapat '%s'" % gui.shop._action_btn.text)
 	if gui.shop._d_meta.text.find("Can") < 0:
 		fails.append("detail umpan harus menampilkan efek (Can -X%%)")
 	if gui.shop._max_qty() != 10:
@@ -1684,7 +1949,7 @@ func _run_interactive() -> void:
 		fails.append("beli 5 Bobber harus mengurangi koin 25, sisa %d" % GameManager.coins)
 	if GameManager.item_count("bait_bobber") != 5:
 		fails.append("beli 5 Bobber harus menambah 5 stok, dapat %d" % GameManager.item_count("bait_bobber"))
-	if gui.shop._dialogue_label.text != "mantep, beli lagi ya ntar":
+	if gui.shop._dialogue_label.text != "Mantap, mampir lagi mas!":
 		fails.append("dialog setelah beli salah: '%s'" % gui.shop._dialogue_label.text)
 	if gui.shop._revert_timer <= 0.0:
 		fails.append("dialog beli harus punya timer balik ke default")
@@ -1694,14 +1959,14 @@ func _run_interactive() -> void:
 	gui.shop._switch_tab("sell")
 	if gui.shop._tab != "sell":
 		fails.append("ShopUI harus bisa pindah ke tab Jual")
-	if gui.shop._dialogue_label.text != "mantep, beli lagi ya ntar":
+	if gui.shop._dialogue_label.text != "Mantap, mampir lagi mas!":
 		fails.append("pindah tab tidak boleh mengubah dialog")
 	if gui.shop._rows.size() != 0 or gui.shop._list.get_child_count() == 0:
 		fails.append("tab Jual tanpa ikan harus menampilkan placeholder")
 	# jual: ikan dikelompokkan, stepper Maks, Jual 1 lalu Jual semua
 	GameManager.add_item("fish_waderes", 4)
 	gui.shop._switch_tab("buy")
-	if gui.shop._dialogue_label.text != "mantep, beli lagi ya ntar":
+	if gui.shop._dialogue_label.text != "Mantap, mampir lagi mas!":
 		fails.append("pindah tab balik ke Beli tidak boleh mengubah dialog")
 	gui.shop._switch_tab("sell")
 	if gui.shop._rows.size() != 1 or gui.shop._rows[0]["id"] != "fish_waderes":
@@ -1712,7 +1977,7 @@ func _run_interactive() -> void:
 	gui.shop._on_action()
 	if GameManager.item_count("fish_waderes") != 3 or GameManager.coins != 35:
 		fails.append("jual 1 fish_waderes salah: stok %d, koin %d" % [GameManager.item_count("fish_waderes"), GameManager.coins])
-	if gui.shop._dialogue_label.text != "bagus nih tangkepannya":
+	if gui.shop._dialogue_label.text != "Loh ya boleh lah wong ditawarin.":
 		fails.append("dialog setelah jual salah: '%s'" % gui.shop._dialogue_label.text)
 	gui.shop._select("sell", "fish_waderes")
 	gui.shop._on_max_qty()
@@ -1723,7 +1988,7 @@ func _run_interactive() -> void:
 		fails.append("jual semua ikan salah: stok %d, koin %d" % [GameManager.item_count("fish_waderes"), GameManager.coins])
 	# dialog transien balik ke default setelah LINE_HOLD_TIME
 	gui.shop._process(gui.shop.LINE_HOLD_TIME + 0.1)
-	if gui.shop._dialogue_label.text != "welcomeeee!!":
+	if gui.shop._dialogue_label.text != "Selamat datang!":
 		fails.append("dialog harus balik ke default setelah %.1f dtk, dapat '%s'" % [gui.shop.LINE_HOLD_TIME, gui.shop._dialogue_label.text])
 	# koin kurang: rod_pro (1000) tidak bisa dibeli
 	gui.shop._switch_tab("buy")
@@ -1754,7 +2019,7 @@ func _run_interactive() -> void:
 		fails.append("overlay BGM toko harus bersih setelah toko ditutup")
 	# buka lagi = default lagi; F (interact) juga menutup toko + VO penutup
 	gui.open_shop(sz)
-	if gui.shop._dialogue_label.text != "welcomeeee!!":
+	if gui.shop._dialogue_label.text != "Selamat datang!":
 		fails.append("buka toko lagi harus mulai dari dialog default")
 	pl._unhandled_input(_press("interact"))
 	if gui.shop_visible():
@@ -1801,11 +2066,25 @@ func _run_interactive() -> void:
 		fails.append("panel minigame keluar layar: %s (layar %s)" % [str(panel_rect), str(view_rect)])
 	if mg._panel.position == Vector2.ZERO:
 		fails.append("panel minigame belum diposisikan")
-	pl._unhandled_input(_press("cancel_fishing"))
+	# [Esc] saat minigame = menu jeda (minigame dibekukan, tidak hilang); Esc lagi lanjut
+	MenuUI._input(_press("cancel_fishing"))
+	if not MenuUI.is_open() or not tree.paused:
+		fails.append("[Esc] saat minigame harus membuka menu jeda + pause")
+	if not gui.minigame.visible or pl._machine.state != pl._machine.State.STRIKE_MINIGAME:
+		fails.append("[Esc] saat minigame tidak boleh membatalkan minigame")
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.is_open() or tree.paused:
+		fails.append("[Esc] kedua saat minigame harus menutup jeda + unpause")
+	if not gui.minigame.visible or pl._machine.state != pl._machine.State.STRIKE_MINIGAME:
+		fails.append("setelah jeda, minigame harus tetap berjalan")
+	# [X] membatalkan minigame + reset state
+	MenuUI._input(_press_key(KEY_X))
 	if gui.minigame.visible:
-		fails.append("Esc harus menutup minigame UI")
+		fails.append("[X] harus menutup minigame UI")
 	if pl._machine.state != pl._machine.State.IDLE:
-		fails.append("Esc saat minigame harus reset state")
+		fails.append("[X] saat minigame harus reset state")
+	if SFX.last_played != "escape":
+		fails.append("[X] batal minigame harus memutar SFX escape, dapat '%s'" % SFX.last_played)
 	gui._process(0.0)
 	if GameManager.ui_open:
 		fails.append("ui_open harus false setelah minigame dibatalkan")
@@ -2039,6 +2318,18 @@ func _run_interactive() -> void:
 	SaveManager.delete_save()
 	_finish(fails)
 
+func _collect_ui_texts(node: Node, skip: Array = []) -> String:
+	if skip.has(node):
+		return ""
+	var out := ""
+	if node is Label:
+		out += (node as Label).text + "\n"
+	elif node is Button:
+		out += (node as Button).text + "\n"
+	for child in node.get_children():
+		out += _collect_ui_texts(child, skip)
+	return out
+
 func _check_menu_panel(fails: Array[String], vp_size: Vector2, view_name: String) -> void:
 	var psize: Vector2 = MenuUI._panel.size
 	if psize.x <= 0.0 or psize.y <= 0.0:
@@ -2062,5 +2353,13 @@ func _finish(fails: Array) -> void:
 func _press(action: String) -> InputEventAction:
 	var e := InputEventAction.new()
 	e.action = action
+	e.pressed = true
+	return e
+
+## Tekan tombol keyboard fisik (mis. KEY_X untuk batalkan mancing).
+func _press_key(keycode: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = keycode
+	e.physical_keycode = keycode
 	e.pressed = true
 	return e

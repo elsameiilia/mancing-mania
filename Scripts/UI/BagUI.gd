@@ -1,45 +1,63 @@
 extends Control
 class_name BagUI
-## Tas gaya Stardew: kartu profil kiri (portrait, koin, ringkasan umpan, slot)
-## + grid 5x3 di kanan + strip detail item terpilih (game_guide.md §4.A).
-## B = buka/tutup, Esc = tutup, Panah = pindah pilihan, E = pasang/lepas umpan.
-## Equip hanya untuk umpan (E / klik baris umpan / tombol Pakai-Lepas); pancingan otomatis.
+## Tas gaya tutorial: panel ramping 684x339 dengan kartu profil kiri (TAS, koin,
+## pemancing, baris Pancingan & Umpan aktif) + grid 5x3 di kanan + strip detail.
+## B = buka/tutup, Esc = tutup, Panah/WASD = pindah pilihan, E = pasang/lepas umpan,
+## X = buang 1 item terpilih. Equip hanya untuk umpan; pancingan otomatis.
+## Tanpa baris hint tombol di panel (hanya label shortcut di tombol aksi).
 
 const MAX_SLOTS := 15
-const PANEL_W := 640.0
-const PANEL_H := 404.0
+const PANEL_W := 684.0
+const PANEL_H := 339.0
 const SLOT_SIZE := 72.0
+const SLOT_GAP := 6.0
 const GRID_COLS := 5
+const CARD_POS := Vector2(12, 12)
+const CARD_SIZE := Vector2(198, 315)
+const GRID_POS := Vector2(258, 15)
+const DETAIL_POS := Vector2(231, 258)
+const DETAIL_SIZE := Vector2(438, 69)
+const EQUIP_ROW_1_POS := Vector2(9, 231)
+const EQUIP_ROW_2_POS := Vector2(9, 273)
+const EQUIP_ROW_SIZE := Vector2(180, 36)
+const PORTRAIT_TEX := "res://Assets/Sprites/Chara/Walk front (1).png"
+const DISCARD_KEY := KEY_X
 
-const COL_BG := Color(0.14, 0.12, 0.10, 0.98)
+const COL_BG := Color(0.13, 0.11, 0.09, 0.97)
 const COL_BORDER := Color(0.55, 0.40, 0.25, 1.0)
-const COL_CARD_BG := Color(0.19, 0.16, 0.13, 1.0)
+const COL_CARD_BG := Color(0.19, 0.16, 0.13, 0.98)
 const COL_CARD_BORDER := Color(0.42, 0.33, 0.22, 1.0)
-const COL_EMPTY_BG := Color(0.11, 0.10, 0.09, 1.0)
-const COL_EMPTY_BORDER := Color(0.25, 0.22, 0.18, 1.0)
-const COL_SLOT_BG := Color(0.17, 0.15, 0.12, 1.0)
-const COL_SELECTED := Color(1.0, 0.9, 0.6, 1.0)
+const COL_EMPTY_BG := Color(0.11, 0.10, 0.09, 0.9)
+const COL_SLOT_BG := Color(0.17, 0.15, 0.12, 0.98)
+const COL_SLOT_BORDER := Color(0.30, 0.25, 0.19, 1.0)
+const COL_SELECTED := Color(1.0, 0.85, 0.4, 1.0)
 const COL_GOLD := Color(1.0, 0.85, 0.4, 1.0)
+const COL_TEXT := Color(0.95, 0.95, 0.95, 1.0)
 
 var _selected := -1
 var _slots: Array[Button] = []
 var _slot_styles: Array[StyleBoxFlat] = []
 var _slot_icons: Array[TextureRect] = []
 var _slot_qtys: Array[Label] = []
-var _slot_badges: Array[Label] = []
 var _group := ButtonGroup.new()
 var _panel: Panel
+var _card: Panel
 var _grid: GridContainer
+var _portrait: TextureRect
 var _coin_icon: TextureRect
 var _profile_coins: Label
-var _bait_rows: Array[Button] = []
-var _bait_ids: Array[String] = []
-var _bait_row_icons: Array[TextureRect] = []
-var _bait_row_labels: Array[Label] = []
 var _slot_count: Label
+var _rod_row: Panel
+var _rod_icon: TextureRect
+var _rod_label: Label
+var _bait_row: Panel
+var _bait_icon: TextureRect
+var _bait_empty: Label
+var _bait_label: Label
+var _detail_panel: Panel
+var _detail_icon: TextureRect
 var _detail_name: Label
 var _detail_meta: Label
-var _detail_hint: Label
 var _discard_btn: Button
 var _bait_btn: Button
 
@@ -61,19 +79,8 @@ func _ready() -> void:
 	_panel.offset_right = PANEL_W * 0.5
 	_panel.offset_top = -PANEL_H * 0.5
 	_panel.offset_bottom = PANEL_H * 0.5
-	_panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 10))
+	_panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 4))
 	add_child(_panel)
-
-	var title := _label("TAS", 16)
-	title.position = Vector2(16, 8)
-	_panel.add_child(title)
-
-	var hint := _label("[B/Esc] tutup  |  [E] pakai umpan  |  [Panah] pilih", 11)
-	hint.position = Vector2(210, 12)
-	hint.size = Vector2(414, 18)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.modulate = Color(1, 1, 1, 0.65)
-	_panel.add_child(hint)
 
 	_build_profile()
 	_build_grid()
@@ -85,107 +92,128 @@ func _ready() -> void:
 	_refresh()
 
 func _build_profile() -> void:
-	var card := Panel.new()
-	card.position = Vector2(14, 40)
-	card.size = Vector2(168, 350)
-	card.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 8))
-	_panel.add_child(card)
+	_card = Panel.new()
+	_card.position = CARD_POS
+	_card.size = CARD_SIZE
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 4))
+	_panel.add_child(_card)
 
-	var frame := Panel.new()
-	frame.position = Vector2(36, 12)
-	frame.size = Vector2(96, 96)
-	frame.add_theme_stylebox_override("panel", _sb(Color(0.16, 0.13, 0.11, 1.0), Color(0.85, 0.68, 0.30, 1.0), 3, 6))
-	card.add_child(frame)
+	var title := _label("TAS", 19)
+	title.position = Vector2(15, 12)
+	title.size = Vector2(110, 28)
+	title.add_theme_color_override("font_color", COL_GOLD)
+	_card.add_child(title)
 
-	var portrait := TextureRect.new()
-	var portrait_tex = load("res://Assets/Sprites/Chara/Walk front (1).png")
-	if portrait_tex != null:
-		portrait.texture = portrait_tex
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.position = Vector2(8, 8)
-	portrait.size = Vector2(80, 80)
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(portrait)
+	_slot_count = _label("", 11)
+	_slot_count.position = Vector2(108, 16)
+	_slot_count.size = Vector2(78, 20)
+	_slot_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_slot_count.modulate = Color(1, 1, 1, 0.65)
+	_card.add_child(_slot_count)
 
-	var name_lbl := _label("Pemancing", 13)
-	name_lbl.position = Vector2(0, 112)
-	name_lbl.size = Vector2(168, 18)
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.7))
-	card.add_child(name_lbl)
-
-	# Koin: ikon coin 48x48 + total koin (font 20), ikon sejajar kiri dengan baris umpan.
+	# Koin ringkas gaya tutorial (skala 1.5x): ikon 24x24 + total koin di sampingnya.
 	_coin_icon = TextureRect.new()
 	_coin_icon.texture = DataManager.coin_icon()
 	_coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_coin_icon.position = Vector2(14, 136)
-	_coin_icon.size = Vector2(48, 48)
-	card.add_child(_coin_icon)
+	_coin_icon.position = Vector2(15, 42)
+	_coin_icon.size = Vector2(24, 24)
+	_coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(_coin_icon)
 
-	_profile_coins = _label(str(GameManager.coins), 20)
-	_profile_coins.position = Vector2(70, 136)
-	_profile_coins.size = Vector2(88, 48)
+	_profile_coins = _label(str(GameManager.coins), 17)
+	_profile_coins.position = Vector2(47, 40)
+	_profile_coins.size = Vector2(140, 28)
 	_profile_coins.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_profile_coins.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72))
-	card.add_child(_profile_coins)
+	_profile_coins.add_theme_color_override("font_color", COL_TEXT)
+	_card.add_child(_profile_coins)
 
-	# Ringkasan umpan yang dimiliki: tiap baris = 1 jenis umpan (klik = pasang/lepas).
-	var row_y := 194.0
-	for id in DataManager.BAITS:
-		var row := Button.new()
-		row.position = Vector2(14, row_y)
-		row.size = Vector2(140, 26)
-		row.focus_mode = Control.FOCUS_NONE
-		row.add_theme_stylebox_override("normal", _sb(Color(0.15, 0.13, 0.11, 1.0), Color(0.42, 0.33, 0.22, 1.0), 1, 5))
-		row.add_theme_stylebox_override("hover", _sb(Color(0.21, 0.18, 0.14, 1.0), Color(0.62, 0.50, 0.32, 1.0), 1, 5))
-		row.add_theme_stylebox_override("pressed", _sb(Color(0.27, 0.22, 0.14, 1.0), COL_GOLD, 2, 5))
-		row.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		row.pressed.connect(_on_bait_row.bind(id))
-		row.visible = false
-		card.add_child(row)
+	# Pemancing berdiri di tengah kartu + bayangan pijakan (seperti demo tutorial).
+	var shadow := Panel.new()
+	shadow.position = Vector2(67, 186)
+	shadow.size = Vector2(64, 14)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shadow.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.08, 0.06, 0.55), Color(0, 0, 0, 0), 0, 7))
+	_card.add_child(shadow)
 
-		var ic := TextureRect.new()
-		ic.position = Vector2(5, 4)
-		ic.size = Vector2(18, 18)
-		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(ic)
+	_portrait = TextureRect.new()
+	var portrait_tex = load(PORTRAIT_TEX)
+	if portrait_tex != null:
+		_portrait.texture = portrait_tex
+	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.position = Vector2(59, 106)
+	_portrait.size = Vector2(80, 80)
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(_portrait)
 
-		var lb := _label("", 11)
-		lb.position = Vector2(28, 3)
-		lb.size = Vector2(108, 20)
-		lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(lb)
+	# Dua baris equip di bawah kartu: Pancingan (auto) & Umpan aktif.
+	_rod_row = Panel.new()
+	_rod_row.position = EQUIP_ROW_1_POS
+	_rod_row.size = EQUIP_ROW_SIZE
+	_rod_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rod_row.add_theme_stylebox_override("panel",
+		_sb(Color(0.15, 0.13, 0.11, 0.96), Color(0.42, 0.33, 0.22, 1.0), 1, 3))
+	_card.add_child(_rod_row)
 
-		_bait_rows.append(row)
-		_bait_ids.append(id)
-		_bait_row_icons.append(ic)
-		_bait_row_labels.append(lb)
-		row_y += 29.0
+	_rod_icon = TextureRect.new()
+	_rod_icon.position = Vector2(6, 3)
+	_rod_icon.size = Vector2(30, 30)
+	_rod_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rod_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_rod_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rod_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rod_row.add_child(_rod_icon)
 
-	_slot_count = _label("", 11)
-	_slot_count.position = Vector2(14, 322)
-	_slot_count.size = Vector2(140, 18)
-	_slot_count.modulate = Color(1, 1, 1, 0.7)
-	card.add_child(_slot_count)
+	_rod_label = _label("Pancingan (auto)", 13)
+	_rod_label.position = Vector2(42, 0)
+	_rod_label.size = Vector2(134, 36)
+	_rod_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rod_label.add_theme_color_override("font_color", COL_TEXT)
+	_rod_row.add_child(_rod_label)
+
+	_bait_row = Panel.new()
+	_bait_row.position = EQUIP_ROW_2_POS
+	_bait_row.size = EQUIP_ROW_SIZE
+	_bait_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bait_row.add_theme_stylebox_override("panel",
+		_sb(Color(0.15, 0.13, 0.11, 0.96), Color(0.42, 0.33, 0.22, 1.0), 1, 3))
+	_card.add_child(_bait_row)
+
+	_bait_icon = TextureRect.new()
+	_bait_icon.position = Vector2(6, 3)
+	_bait_icon.size = Vector2(30, 30)
+	_bait_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bait_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_bait_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bait_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bait_icon.visible = false
+	_bait_row.add_child(_bait_icon)
+
+	_bait_empty = _label("—", 16)
+	_bait_empty.position = Vector2(6, 0)
+	_bait_empty.size = Vector2(30, 36)
+	_bait_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bait_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bait_empty.modulate = Color(1, 1, 1, 0.55)
+	_bait_row.add_child(_bait_empty)
+
+	_bait_label = _label("Umpan: —", 13)
+	_bait_label.position = Vector2(42, 0)
+	_bait_label.size = Vector2(134, 36)
+	_bait_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bait_label.add_theme_color_override("font_color", COL_TEXT)
+	_bait_row.add_child(_bait_label)
 
 func _build_grid() -> void:
-	var hdr := _label("ISI TAS", 12)
-	hdr.position = Vector2(196, 42)
-	hdr.add_theme_color_override("font_color", COL_GOLD)
-	_panel.add_child(hdr)
-
 	_grid = GridContainer.new()
 	_grid.columns = GRID_COLS
-	_grid.position = Vector2(196, 62)
-	_grid.add_theme_constant_override("h_separation", 7)
-	_grid.add_theme_constant_override("v_separation", 7)
+	_grid.position = GRID_POS
+	_grid.add_theme_constant_override("h_separation", int(SLOT_GAP))
+	_grid.add_theme_constant_override("v_separation", int(SLOT_GAP))
 	_panel.add_child(_grid)
 
 	for i in MAX_SLOTS:
@@ -195,7 +223,8 @@ func _build_grid() -> void:
 		b.toggle_mode = true
 		b.button_group = _group
 		b.focus_mode = Control.FOCUS_NONE
-		var sb := _sb(COL_EMPTY_BG, COL_EMPTY_BORDER, 2, 6)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var sb := _sb(COL_EMPTY_BG, COL_SLOT_BORDER, 1, 3)
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)
@@ -204,8 +233,8 @@ func _build_grid() -> void:
 		_grid.add_child(b)
 
 		var icon := TextureRect.new()
-		icon.position = Vector2(14, 10)
-		icon.size = Vector2(44, 44)
+		icon.position = Vector2(13, 11)
+		icon.size = Vector2(46, 46)
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -217,75 +246,79 @@ func _build_grid() -> void:
 		qty.anchor_right = 1.0
 		qty.anchor_top = 1.0
 		qty.anchor_bottom = 1.0
-		qty.offset_left = -36.0
-		qty.offset_right = -4.0
-		qty.offset_top = -20.0
-		qty.offset_bottom = -2.0
+		qty.offset_left = -44.0
+		qty.offset_right = -6.0
+		qty.offset_top = -24.0
+		qty.offset_bottom = -4.0
 		qty.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		qty.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		qty.add_theme_font_size_override("font_size", 11)
+		qty.add_theme_font_size_override("font_size", 12)
 		qty.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 		qty.add_theme_constant_override("outline_size", 3)
 		qty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(qty)
 
-		# Penanda umpan aktif: huruf E emas (tombol cepat pasang/lepas).
-		var badge := Label.new()
-		badge.position = Vector2(4, 1)
-		badge.size = Vector2(18, 16)
-		badge.add_theme_font_size_override("font_size", 12)
-		badge.add_theme_color_override("font_color", COL_GOLD)
-		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
-		badge.add_theme_constant_override("outline_size", 3)
-		badge.text = "E"
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(badge)
-
 		_slots.append(b)
 		_slot_styles.append(sb)
 		_slot_icons.append(icon)
 		_slot_qtys.append(qty)
-		_slot_badges.append(badge)
 
 func _build_detail() -> void:
-	var dp := Panel.new()
-	dp.position = Vector2(196, 302)
-	dp.size = Vector2(430, 88)
-	dp.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 8))
-	_panel.add_child(dp)
+	_detail_panel = Panel.new()
+	_detail_panel.position = DETAIL_POS
+	_detail_panel.size = DETAIL_SIZE
+	_detail_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_panel.add_theme_stylebox_override("panel", _sb(COL_CARD_BG, COL_CARD_BORDER, 2, 4))
+	_panel.add_child(_detail_panel)
 
-	_detail_name = _label("", 14)
-	_detail_name.position = Vector2(12, 8)
-	_detail_name.size = Vector2(406, 20)
-	dp.add_child(_detail_name)
+	_detail_icon = TextureRect.new()
+	_detail_icon.position = Vector2(8, 14)
+	_detail_icon.size = Vector2(40, 40)
+	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_detail_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_icon.visible = false
+	_detail_panel.add_child(_detail_icon)
+
+	_detail_name = _label("Pilih slot", 15)
+	_detail_name.position = Vector2(56, 7)
+	_detail_name.size = Vector2(250, 22)
+	_detail_name.clip_text = true
+	_detail_panel.add_child(_detail_name)
 
 	_detail_meta = _label("", 12)
-	_detail_meta.position = Vector2(12, 30)
-	_detail_meta.size = Vector2(406, 20)
-	dp.add_child(_detail_meta)
+	_detail_meta.position = Vector2(56, 29)
+	_detail_meta.size = Vector2(264, 34)
+	_detail_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_meta.modulate = Color(1, 1, 1, 0.82)
+	_detail_panel.add_child(_detail_meta)
 
-	_detail_hint = _label("", 11)
-	_detail_hint.position = Vector2(12, 54)
-	_detail_hint.size = Vector2(310, 20)
-	_detail_hint.modulate = Color(1, 1, 1, 0.7)
-	dp.add_child(_detail_hint)
-
-	_bait_btn = Button.new()
-	_bait_btn.text = "Pakai"
-	_bait_btn.position = Vector2(250, 50)
-	_bait_btn.size = Vector2(82, 28)
-	_bait_btn.focus_mode = Control.FOCUS_NONE
+	_bait_btn = _make_button("Pakai [E]", Vector2(DETAIL_SIZE.x - 105.0, 6), Vector2(96, 27))
 	_bait_btn.pressed.connect(_on_bait_action)
 	_bait_btn.visible = false
-	dp.add_child(_bait_btn)
+	_detail_panel.add_child(_bait_btn)
 
-	_discard_btn = Button.new()
-	_discard_btn.text = "Buang 1"
-	_discard_btn.position = Vector2(338, 50)
-	_discard_btn.size = Vector2(80, 28)
-	_discard_btn.focus_mode = Control.FOCUS_NONE
+	_discard_btn = _make_button("Buang 1 [X]", Vector2(DETAIL_SIZE.x - 105.0, 37), Vector2(96, 27))
 	_discard_btn.pressed.connect(_on_discard)
-	dp.add_child(_discard_btn)
+	_discard_btn.visible = false
+	_detail_panel.add_child(_discard_btn)
+
+func _make_button(text: String, pos: Vector2, sz: Vector2) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = pos
+	b.size = sz
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_stylebox_override("normal", _sb(Color(0.17, 0.15, 0.12, 0.98), Color(0.42, 0.33, 0.22, 1.0), 1, 4))
+	b.add_theme_stylebox_override("hover", _sb(Color(0.27, 0.22, 0.14, 0.98), COL_GOLD, 2, 4))
+	b.add_theme_stylebox_override("pressed", _sb(Color(0.32, 0.26, 0.16, 0.98), COL_GOLD, 2, 4))
+	return b
 
 func _sb(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -308,6 +341,19 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.physical_keycode != DISCARD_KEY and key.keycode != DISCARD_KEY:
+		return
+	if _selected < 0 or _selected >= GameManager.bag.size():
+		return
+	_on_discard()
+	get_viewport().set_input_as_handled()
 
 func _on_slot_pressed(i: int) -> void:
 	_selected = i if i < GameManager.bag.size() else -1
@@ -334,12 +380,7 @@ func move_selection(dx: int, dy: int) -> void:
 	_selected = idx
 	_refresh()
 
-func _on_bait_row(id: String) -> void:
-	GameManager.toggle_bait(id)
-	SFX.play("ui")
-	_refresh()
-
-## Tombol Pakai/Lepas di detail — hanya muncul untuk umpan.
+## Tombol Pakai/Lepas di detail - hanya muncul untuk umpan.
 func _on_bait_action() -> void:
 	toggle_selected_bait()
 
@@ -378,24 +419,19 @@ func _refresh() -> void:
 			var id: String = e["item_id"]
 			_slot_icons[i].texture = DataManager.item_icon(id)
 			_slot_qtys[i].text = "x%d" % int(e["quantity"])
-			var active := GameManager.is_bait_active(id)
-			_slot_badges[i].visible = active
-			var border := _item_color(id)
+			sb.bg_color = COL_SLOT_BG
 			if i == _selected:
-				sb.bg_color = Color(0.26, 0.22, 0.16, 1.0)
 				sb.border_color = COL_SELECTED
 				sb.set_border_width_all(3)
 			else:
-				sb.bg_color = COL_SLOT_BG
-				sb.border_color = border
-				sb.set_border_width_all(2 if active else 1)
+				sb.border_color = COL_SLOT_BORDER
+				sb.set_border_width_all(1)
 		else:
 			_slot_icons[i].texture = null
 			_slot_qtys[i].text = ""
-			_slot_badges[i].visible = false
 			sb.bg_color = COL_EMPTY_BG
-			sb.border_color = COL_EMPTY_BORDER
-			sb.set_border_width_all(2)
+			sb.border_color = COL_SLOT_BORDER
+			sb.set_border_width_all(1)
 		_slots[i].button_pressed = (i == _selected)
 
 	_refresh_profile()
@@ -403,65 +439,64 @@ func _refresh() -> void:
 
 func _refresh_profile() -> void:
 	_profile_coins.text = str(GameManager.coins)
-	_slot_count.text = "Slot: %d / %d" % [GameManager.bag.size(), GameManager.MAX_BAG_SLOTS]
-	for i in _bait_ids.size():
-		var id: String = _bait_ids[i]
-		var qty := GameManager.item_count(id)
-		var row := _bait_rows[i]
-		if qty <= 0:
-			row.visible = false
-			continue
-		row.visible = true
-		var active := GameManager.is_bait_active(id)
-		_bait_row_icons[i].texture = DataManager.item_icon(id)
-		_bait_row_labels[i].text = "%s x%d%s" % [DataManager.display_name(id), qty, " (aktif)" if active else ""]
-		row.add_theme_stylebox_override("normal", _sb(
-			Color(0.27, 0.22, 0.14, 1.0) if active else Color(0.15, 0.13, 0.11, 1.0),
-			COL_GOLD if active else Color(0.42, 0.33, 0.22, 1.0),
-			2 if active else 1, 5))
+	_slot_count.text = "%d / %d" % [GameManager.bag.size(), GameManager.MAX_BAG_SLOTS]
+
+	var rod_id: String = GameManager.active_rod()
+	if rod_id == "" or DataManager.item_icon(rod_id) == null:
+		rod_id = "rod_basic"
+	_rod_icon.texture = DataManager.item_icon(rod_id)
+	_rod_label.text = "Pancingan (auto)"
+
+	var bait_id: String = GameManager.equipped_bait()
+	var active := bait_id != ""
+	if active:
+		_bait_icon.visible = true
+		_bait_icon.texture = DataManager.item_icon(bait_id)
+		_bait_empty.visible = false
+		_bait_label.text = "Umpan: %s" % DataManager.display_name(bait_id)
+		_bait_label.add_theme_color_override("font_color", COL_GOLD)
+		_bait_row.add_theme_stylebox_override("panel",
+			_sb(Color(0.20, 0.25, 0.15, 0.96), COL_GOLD, 2, 3))
+	else:
+		_bait_icon.visible = false
+		_bait_icon.texture = null
+		_bait_empty.visible = true
+		_bait_label.text = "Umpan: —"
+		_bait_label.add_theme_color_override("font_color", COL_TEXT)
+		_bait_row.add_theme_stylebox_override("panel",
+			_sb(Color(0.15, 0.13, 0.11, 0.96), Color(0.42, 0.33, 0.22, 1.0), 1, 3))
 
 func _refresh_detail() -> void:
 	if _selected < 0 or _selected >= GameManager.bag.size():
-		_detail_name.text = "Pilih slot untuk lihat detail"
-		_detail_name.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+		_detail_icon.texture = null
+		_detail_icon.visible = false
+		_detail_name.text = "Pilih slot"
+		_detail_name.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 		_detail_meta.text = ""
-		_detail_hint.text = ""
 		_discard_btn.visible = false
 		_bait_btn.visible = false
 		return
 	var e = GameManager.bag[_selected]
 	var id: String = e["item_id"]
+	var qty := int(e["quantity"])
+	_detail_icon.texture = DataManager.item_icon(id)
+	_detail_icon.visible = true
 	_detail_name.text = DataManager.display_name(id)
+	_detail_name.add_theme_color_override("font_color", COL_GOLD)
 	_bait_btn.visible = false
-	_detail_hint.text = ""
 	if DataManager.FISH.has(id):
 		# Ikan: tidak ada logika equip.
-		var rarity := DataManager.rarity_of(id)
-		_detail_name.add_theme_color_override("font_color", DataManager.rarity_color(rarity))
-		_detail_meta.text = "%s  |  Jual: %d koin  |  x%d" % [rarity, DataManager.sell_price(id), int(e["quantity"])]
+		_detail_meta.text = "%s · Jual %d koin · x%d" % [
+			DataManager.rarity_of(id), DataManager.sell_price(id), qty]
 	elif DataManager.BAITS.has(id):
 		# Umpan: satu-satunya yang punya logika pasang/lepas.
-		_detail_name.add_theme_color_override("font_color", Color(0.55, 0.85, 0.55))
-		_detail_meta.text = "Umpan  |  Can -%d%%  |  rare +%d%%  |  x%d" % [
-			DataManager.bait_trash_reduction(id), DataManager.bait_rare_bonus(id), int(e["quantity"])]
+		_detail_meta.text = "Umpan · Can -%d%% · rare +%d%% · x%d" % [
+			DataManager.bait_trash_reduction(id), DataManager.bait_rare_bonus(id), qty]
 		_bait_btn.visible = true
-		_bait_btn.text = "Lepas" if GameManager.is_bait_active(id) else "Pakai"
-		_detail_hint.text = "[E] pasang / lepas"
+		_bait_btn.text = "Lepas [E]" if GameManager.is_bait_active(id) else "Pakai [E]"
 	elif DataManager.RODS.has(id):
-		_detail_name.add_theme_color_override("font_color", Color(0.85, 0.7, 0.45))
-		_detail_meta.text = "Pancingan  |  Bar +%d px  |  x%d" % [int(DataManager.RODS[id]["bar_bonus"]), int(e["quantity"])]
-		_detail_hint.text = "Pancingan terbaik aktif otomatis" if id == GameManager.active_rod() else "Pancingan (yang terbaik otomatis dipakai)"
+		_detail_meta.text = "Pancingan · Bar +%d px · x%d · otomatis" % [
+			int(DataManager.RODS[id]["bar_bonus"]), qty]
 	else:
-		_detail_name.add_theme_color_override("font_color", Color.WHITE)
-		_detail_meta.text = "x%d" % int(e["quantity"])
+		_detail_meta.text = "x%d" % qty
 	_discard_btn.visible = true
-
-## Warna placeholder per rarity (game_guide.md §9 — ganti dengan ikon asli).
-func _item_color(id: String) -> Color:
-	if DataManager.FISH.has(id):
-		return DataManager.rarity_color(str(DataManager.FISH[id]["rarity"]))
-	if id.begins_with("bait_"):
-		return Color(0.55, 0.85, 0.55)
-	if id.begins_with("rod_"):
-		return Color(0.85, 0.7, 0.45)
-	return Color.WHITE

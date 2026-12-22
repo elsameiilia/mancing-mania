@@ -1,13 +1,10 @@
 extends CanvasLayer
 ## MenuUI — menu jeda [Esc] + panel Pengaturan & Bantuan (Revisi 15).
 ##
-## Buka/tutup: [Esc] saat TIDAK mancing dan tidak ada tas/toko/minigame terbuka.
-## Saat menu terbuka SceneTree di-pause (gerak/mancing/UI berhenti), tapi audio tetap
-## jalan karena playback tidak ikut pause. Urutan [Esc] yang sudah ada TIDAK diubah:
-##   mancing aktif  -> Player membatalkan mancing (seperti sebelumnya)
-##   tas/toko buka  -> GameUI menutup tas/toko (seperti sebelumnya)
-##   minigame buka  -> menu tidak bisa dibuka
-##   selain itu     -> menu jeda; [Esc] lagi = Lanjut.
+## Buka/tutup: [Esc] di map, termasuk saat mancing / minigame (state dibekukan selama pause).
+## Saat tas/toko terbuka, [Esc] tetap menutup tas/toko itu dulu (ditangani GameUI).
+## Saat menu terbuka SceneTree di-pause (gerak/mancing/minigame berhenti), tapi audio tetap
+## jalan karena playback tidak ikut pause. [X] = batalkan mancing (dulu [Esc]).
 ##
 ## Semua UI dibuat dari kode (gaya sama dengan HUD/BagUI/ShopUI) supaya tidak perlu
 ## menyentuh scene/autoload lain. Volume & fullscreen disimpan oleh SettingsManager.
@@ -15,6 +12,7 @@ extends CanvasLayer
 const LAYER := 10
 const PANEL_W := 560.0
 const HOME_SCENE := "res://Scenes/UI/HomeScreen.tscn"
+const CANCEL_FISHING_KEY := KEY_X
 const FISHING_TUTORIAL_SCRIPT := preload("res://Scripts/UI/FishingTutorialDemo.gd")
 const BASICS_TUTORIAL_SCRIPT := preload("res://Scripts/UI/BasicsTutorialDemo.gd")
 const BAG_TUTORIAL_SCRIPT := preload("res://Scripts/UI/BagTutorialDemo.gd")
@@ -34,7 +32,7 @@ const HELP_TAB_UNLOCK := "unlock"
 const HELP_TAB_CONTROLS := "controls"
 
 const TUTORIAL_TAB_ORDER := [
-	HELP_TAB_TUTORIAL, HELP_TAB_BASICS, HELP_TAB_BAG, HELP_TAB_SHOP, HELP_TAB_UNLOCK,
+	HELP_TAB_BASICS, HELP_TAB_BAG, HELP_TAB_SHOP, HELP_TAB_TUTORIAL, HELP_TAB_UNLOCK,
 ]
 
 const COL_BG := Color(0.14, 0.12, 0.10, 0.98)
@@ -60,11 +58,10 @@ const HELP_LINES := [
 	"  2. Tunggu tanda '!', lalu tekan [F] tepat waktu.",
 	"  3. Tahan [F] / [Space] supaya bar hijau naik.",
 	"  4. Jaga ikan di dalam bar hijau sampai progress penuh.",
-	"  [Esc]                  : batalkan mancing",
+	"  [X]                    : batalkan mancing",
 	"",
 	"LAIN-LAIN",
-	"  [F5] / [F9]            : simpan / muat",
-	"  [Esc] saat senggang    : buka menu jeda ini",
+	"  [Esc]                  : buka-tutup menu jeda",
 ]
 
 ## View aktif (VIEW_NONE = menu tertutup).
@@ -83,7 +80,6 @@ var _title: Label
 var _pause_box: VBoxContainer
 var _settings_box: VBoxContainer
 var _help_box: VBoxContainer
-var _status_label: Label
 var _buttons: Dictionary = {}
 var _volume_values: Dictionary = {}
 var _music_slider: HSlider
@@ -98,11 +94,18 @@ var _help_tab_buttons: Dictionary = {}
 var _help_tab_pages: Dictionary = {}
 var _tutorial_demos: Dictionary = {}
 var _tutorial_steps: Dictionary = {}
-var _help_tab := HELP_TAB_TUTORIAL
+var _help_tab := HELP_TAB_BASICS
 var _tutorial_demo: TutorialDemoBase
 var _tutorial_step_labels: Array = []
 ## View tujuan saat [Esc] ditekan di sub-panel (VIEW_PAUSE atau VIEW_NONE = tutup).
 var _back_view := VIEW_NONE
+## Tombol panel jeda yang membuka Pengaturan/Bantuan; fokus dibalikkan ke sini saat kembali.
+var _pause_focus_return: Control = null
+## Tombol yang dibuat `_button()` (untuk menyembunyikan hover saat navigasi keyboard).
+var _hover_buttons: Array = []
+## True saat navigasi keyboard: hover mouse disembunyikan supaya tidak ada 2 tombol
+## yang tampak ter-highlight (hover tombol lama + fokus tombol baru).
+var _hover_suppressed := false
 ## True kalau menu ini yang mem-pause tree (supaya close() tidak meng-unpause hal lain).
 var _paused_by_me := false
 var _syncing := false
@@ -121,6 +124,8 @@ func is_open() -> bool:
 func open() -> void:
 	if is_open() or home_mode or _blocked():
 		return
+	# Buka baru dari map: fokus mulai dari Lanjut (bukan tombol panel sebelumnya).
+	_pause_focus_return = null
 	_set_paused(true)
 	_show_view(VIEW_PAUSE)
 
@@ -131,12 +136,24 @@ func close() -> void:
 	_set_paused(false)
 
 ## Buka panel Pengaturan. back_to_pause=true -> [Esc]/Kembali balik ke panel jeda.
-func open_settings(back_to_pause := true) -> void:
+## opener = tombol panel jeda yang membukanya (fokus dibalikkan ke tombol ini).
+func open_settings(back_to_pause := true, opener: Control = null) -> void:
+	if back_to_pause and view == VIEW_PAUSE:
+		if opener != null:
+			_pause_focus_return = opener
+		else:
+			_remember_pause_focus()
 	_back_view = VIEW_PAUSE if back_to_pause else VIEW_NONE
 	_show_view(VIEW_SETTINGS)
 
 ## Buka panel Bantuan. back_to_pause=true -> [Esc]/Kembali balik ke panel jeda.
-func open_help(back_to_pause := true) -> void:
+## opener = tombol panel jeda yang membukanya (fokus dibalikkan ke tombol ini).
+func open_help(back_to_pause := true, opener: Control = null) -> void:
+	if back_to_pause and view == VIEW_PAUSE:
+		if opener != null:
+			_pause_focus_return = opener
+		else:
+			_remember_pause_focus()
 	_back_view = VIEW_PAUSE if back_to_pause else VIEW_NONE
 	_show_view(VIEW_HELP)
 
@@ -147,9 +164,11 @@ func quit_game() -> void:
 		return
 	get_tree().quit()
 
-## Simpan lalu kembali ke Home. change_scene_allowed=false (tes) -> berhenti setelah menutup menu.
+## Simpan lalu kembali ke Home. Batalkan mancing dulu supaya status mancing/minigame
+## tidak tertinggal menutupi Home (MinigameUI ikut autoload, bukan bagian map).
 func go_home() -> void:
 	SaveManager.save_game(false)
+	_cancel_fishing_for_leave()
 	close()
 	if not change_scene_allowed:
 		return
@@ -170,7 +189,25 @@ func help_text() -> String:
 
 # --- input ---
 
+## _input dipakai supaya [Esc] ditangkap sebelum Player/MinigameUI: saat mancing,
+## [Esc] harus pause, bukan membatalkan mancing. [Esc] saat tas/toko terbuka
+## sengaja diteruskan ke GameUI (yang menutup tas/toko).
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_set_hover_suppressed(false)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		_set_hover_suppressed(true)
+	_handle_menu_event(event)
+
+## Fallback untuk pemanggilan manual/tes lama; perilakunya sama dengan _input.
 func _unhandled_input(event: InputEvent) -> void:
+	_handle_menu_event(event)
+
+func _handle_menu_event(event: InputEvent) -> void:
+	if _is_cancel_fishing_key(event):
+		if _try_cancel_fishing():
+			get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed("cancel_fishing"):
 		return
 	if view != VIEW_NONE:
@@ -185,13 +222,46 @@ func _unhandled_input(event: InputEvent) -> void:
 	open()
 	get_viewport().set_input_as_handled()
 
-## True kalau UI lain / mancing sedang aktif: [Esc] harus diteruskan ke handler lama.
+func _is_cancel_fishing_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	return key.keycode == CANCEL_FISHING_KEY or key.physical_keycode == CANCEL_FISHING_KEY
+
+## [X] membatalkan mancing (termasuk minigame). Tas/toko tetap memakai [X] sendiri
+## (buang item), jadi saat salah satunya terbuka [X] tidak dikonsumsi di sini.
+func _try_cancel_fishing() -> bool:
+	if is_open() or home_mode or _blocked() or not GameManager.fishing_active:
+		return false
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null:
+		return false
+	var machine := player.get_node_or_null("FishingMachine")
+	if machine == null or not machine.has_method("is_busy") or not machine.is_busy():
+		return false
+	machine.cancel_fishing()
+	# Feedback sama dengan ikan lepas / kalah minigame: bunyi gagal.
+	SFX.play("escape")
+	return true
+
+## Batalkan mancing sebelum pindah scene supaya minigame/flag tidak tertinggal.
+func _cancel_fishing_for_leave() -> void:
+	if not GameManager.fishing_active and not GameUI.minigame.visible:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null:
+		var machine := player.get_node_or_null("FishingMachine")
+		if machine != null and machine.has_method("is_busy") and machine.is_busy():
+			machine.cancel_fishing()
+			return
+	# Jaga-jaga kalau state flag tertinggal tanpa player (mis. tes / scene aneh).
+	if GameUI.minigame.visible:
+		GameUI.cancel_minigame()
+	GameManager.fishing_active = false
+
+## True kalau tas/toko terbuka: [Esc]/[X] diteruskan ke handler UI itu.
 func _blocked() -> bool:
-	if GameManager.fishing_active or GameManager.ui_open:
-		return true
-	if GameUI.bag.visible or GameUI.shop.visible or GameUI.minigame.visible:
-		return true
-	return false
+	return GameUI.bag.visible or GameUI.shop.visible
 
 # --- view ---
 
@@ -207,17 +277,33 @@ func _show_view(v: String) -> void:
 	match v:
 		VIEW_PAUSE:
 			_title.text = "JEDA"
-			_status_label.text = ""
-			_focus(_buttons.get("Lanjut"))
+			_focus(_pause_return_button())
 		VIEW_SETTINGS:
 			_title.text = "PENGATURAN"
 			_sync_settings_ui()
 			_focus(_music_slider)
 		VIEW_HELP:
 			_title.text = "BANTUAN"
-			_show_help_tab(HELP_TAB_TUTORIAL)
+			_show_help_tab(HELP_TAB_BASICS)
 			_focus(_help_back)
 	_sync_tutorial_running()
+
+## Tombol yang harus fokus saat panel jeda tampil: tombol pembuka Pengaturan/Bantuan,
+## fallback ke Lanjut kalau tombol itu tidak valid.
+func _pause_return_button() -> Control:
+	if _pause_focus_return != null and is_instance_valid(_pause_focus_return) and _pause_focus_return.visible:
+		return _pause_focus_return
+	return _buttons.get("Lanjut")
+
+## Ingat tombol panel jeda yang sedang fokus (dipakai saat open_settings/open_help
+## dipanggil langsung, bukan lewat tombolnya). Fokus di luar panel jeda -> Lanjut.
+func _remember_pause_focus() -> void:
+	_pause_focus_return = null
+	var owner := get_viewport().gui_get_focus_owner()
+	for key in _buttons:
+		if _buttons[key] == owner:
+			_pause_focus_return = owner
+			return
 
 func _back() -> void:
 	if _back_view == VIEW_PAUSE:
@@ -236,7 +322,23 @@ func _set_paused(on: bool) -> void:
 
 func _focus(c: Control) -> void:
 	if c != null:
-		c.call_deferred("grab_focus")
+		c.grab_focus()
+
+## Saat navigasi keyboard, style hover tiap tombol dibuat sama dengan normal
+## (hanya fokus yang punya outline gold). Mouse motion mengembalikan hover aslinya.
+func _set_hover_suppressed(on: bool) -> void:
+	if on == _hover_suppressed:
+		return
+	_hover_suppressed = on
+	for b in _hover_buttons:
+		if not is_instance_valid(b):
+			continue
+		if on:
+			b.add_theme_stylebox_override("hover", b.get_meta("_q_normal_sb") as StyleBox)
+			b.add_theme_color_override("font_hover_color", b.get_theme_color("font_color"))
+		else:
+			b.add_theme_stylebox_override("hover", b.get_meta("_q_hover_sb") as StyleBox)
+			b.add_theme_color_override("font_hover_color", b.get_meta("_q_hover_color"))
 
 # --- pengaturan ---
 
@@ -263,10 +365,6 @@ func _update_volume_labels() -> void:
 	for bus_name in _volume_values:
 		var label: Label = _volume_values[bus_name]
 		label.text = "%d%%" % int(round(SettingsManager.get_volume(bus_name) * 100.0))
-
-func _on_save_pressed() -> void:
-	var ok := SaveManager.save_game(true)
-	_status_label.text = SaveManager.MSG_SAVED if ok else SaveManager.MSG_SAVE_FAILED
 
 # --- build UI (gaya sama dengan HUD/BagUI/ShopUI) ---
 
@@ -315,25 +413,21 @@ func _build_pause(content: VBoxContainer) -> void:
 	_pause_box.add_theme_constant_override("separation", 8)
 	content.add_child(_pause_box)
 
-	_status_label = _label("", 13)
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7))
-	_status_label.custom_minimum_size = Vector2(0, 20)
-	_pause_box.add_child(_status_label)
-
 	_buttons["Lanjut"] = _button("Lanjut", close)
-	_buttons["Pengaturan"] = _button("Pengaturan", open_settings)
-	_buttons["Bantuan"] = _button("Bantuan", open_help)
-	_buttons["Simpan"] = _button("Simpan [F5]", _on_save_pressed)
+	_buttons["Pengaturan"] = _button("Pengaturan", _on_pause_settings)
+	_buttons["Bantuan"] = _button("Bantuan", _on_pause_help)
 	_buttons["Kembali ke Home"] = _button("Kembali ke Home", go_home)
 	_buttons["Keluar"] = _button("Keluar Game", quit_game)
 	for key in _buttons:
 		_pause_box.add_child(_buttons[key])
 
-	var hint := _label("[Esc] lanjut bermain", 12)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.modulate = Color(1, 1, 1, 0.55)
-	_pause_box.add_child(hint)
+## Tombol Pengaturan/Bantuan di panel jeda: ingat tombolnya supaya fokus balik ke
+## tombol itu (bukan Lanjut) saat panel ditutup.
+func _on_pause_settings() -> void:
+	open_settings(true, _buttons.get("Pengaturan"))
+
+func _on_pause_help() -> void:
+	open_help(true, _buttons.get("Bantuan"))
 
 func _build_settings(content: VBoxContainer) -> void:
 	_settings_box = VBoxContainer.new()
@@ -433,14 +527,14 @@ func _build_help(content: VBoxContainer) -> void:
 
 	_help_back = _button("Kembali", _back)
 	_help_box.add_child(_help_back)
-	_show_help_tab(HELP_TAB_TUTORIAL)
+	_show_help_tab(HELP_TAB_BASICS)
 
 func _tutorial_specs() -> Array:
 	return [
-		{"id": HELP_TAB_TUTORIAL, "tab": "Tutorial Mancing", "node": "FishingTutorialDemo"},
 		{"id": HELP_TAB_BASICS, "tab": "Dasar", "node": "BasicsTutorialDemo"},
 		{"id": HELP_TAB_BAG, "tab": "Tas & Umpan", "node": "BagTutorialDemo"},
 		{"id": HELP_TAB_SHOP, "tab": "Toko", "node": "ShopTutorialDemo"},
+		{"id": HELP_TAB_TUTORIAL, "tab": "Tutorial Mancing", "node": "FishingTutorialDemo"},
 		{"id": HELP_TAB_UNLOCK, "tab": "Loket", "node": "UnlockTutorialDemo"},
 	]
 
@@ -471,7 +565,7 @@ func _on_help_tab(tab: String) -> void:
 
 func _show_help_tab(tab: String) -> void:
 	if tab != HELP_TAB_CONTROLS and not _help_tab_pages.has(tab):
-		tab = HELP_TAB_TUTORIAL
+		tab = HELP_TAB_BASICS
 	_help_tab = tab
 	for key in _help_tab_buttons:
 		var b := _help_tab_buttons[key] as Button
@@ -576,10 +670,19 @@ func _button(text: String, cb: Callable) -> Button:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.focus_mode = Control.FOCUS_ALL
 	b.add_theme_font_size_override("font_size", 15)
-	b.add_theme_stylebox_override("normal", _sb(Color(0.15, 0.13, 0.11, 1.0), Color(0.42, 0.33, 0.22, 1.0), 1, 5))
-	b.add_theme_stylebox_override("hover", _sb(Color(0.21, 0.18, 0.14, 1.0), Color(0.62, 0.50, 0.32, 1.0), 1, 5))
+	var normal_sb := _sb(Color(0.15, 0.13, 0.11, 1.0), Color(0.42, 0.33, 0.22, 1.0), 1, 5)
+	# Hover hanya menaikkan latar sedikit (border tetap muted) supaya tidak terbaca
+	# sebagai tombol terpilih kedua saat fokus keyboard ada di tombol lain.
+	var hover_sb := _sb(Color(0.18, 0.16, 0.13, 1.0), Color(0.42, 0.33, 0.22, 1.0), 1, 5)
+	b.add_theme_stylebox_override("normal", normal_sb)
+	b.add_theme_stylebox_override("hover", hover_sb)
 	b.add_theme_stylebox_override("pressed", _sb(Color(0.27, 0.22, 0.14, 1.0), COL_GOLD, 2, 5))
 	b.add_theme_stylebox_override("focus", _sb(Color(0.21, 0.18, 0.14, 1.0), COL_GOLD, 2, 5))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.9, 0.62, 1.0))
+	b.set_meta("_q_normal_sb", normal_sb)
+	b.set_meta("_q_hover_sb", hover_sb)
+	b.set_meta("_q_hover_color", Color(1.0, 0.9, 0.62, 1.0))
+	_hover_buttons.append(b)
 	b.pressed.connect(cb)
 	return b
 

@@ -1,6 +1,6 @@
 extends TutorialDemoBase
 class_name BasicsTutorialDemo
-## Demo tutorial dasar: gerak [WASD], interaksi [F], tas [B], zoom, menu jeda [Esc].
+## Demo tutorial dasar: gerak [WASD], interaksi [F], tas [B], zoom, menu jeda [Esc], batal [X].
 
 const STEP_TEXTS := [
 	"1. Gerakkan pemain dengan [WASD] atau tombol panah.",
@@ -8,7 +8,7 @@ const STEP_TEXTS := [
 	"3. Tekan [F] untuk mancing / membuka toko / membuka loket.",
 	"4. Tekan [B] untuk membuka atau menutup tas.",
 	"5. Scroll atau [=] / [-] untuk zoom kamera.",
-	"6. [Esc] saat senggang membuka menu jeda.",
+	"6. [Esc] membuka menu jeda; [X] membatalkan mancing.",
 ]
 const PHASE_LABELS := ["GERAK", "DEKATI", "TEKAN F", "TAS", "ZOOM", "JEDA"]
 const PHASE_SECONDS := [2.2, 1.8, 1.8, 2.0, 1.8, 1.8]
