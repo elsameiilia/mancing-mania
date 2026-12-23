@@ -83,13 +83,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if z.is_in_group("fishing_zone"):
-		# Arah hadap + titik lempar diambil dari bentuk air zona lalu dicek ke tile
-		# air (kalau arahnya menghadap darat, dibalik ke sisi berair), bukan arah
-		# jalan terakhir: karakter selalu menghadap perairan saat mancing.
-		var target: Vector2 = z.global_position
-		if z.has_method("cast_point_from"):
-			target = z.cast_point_from(global_position)
-		_face_toward(target)
+		var cast_distance := 26.0
+		var target: Vector2 = global_position + _facing * cast_distance
 		_machine.start_fishing(str(z.get("map_id")), target)
 	elif z.is_in_group("shop_zone"):
 		GameUI.open_shop(z)
