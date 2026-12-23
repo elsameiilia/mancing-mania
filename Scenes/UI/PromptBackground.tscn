@@ -17,6 +17,5 @@ offset_bottom = 103.0
 theme_override_styles/panel = SubResource("StyleBoxTexture_ri3u2")
 
 [node name="PromptLabel" type="Label" parent="." unique_id=2129728689]
-visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.53611934, 0.34109554, 0.056057252, 1)

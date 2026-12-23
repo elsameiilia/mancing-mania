@@ -14,3 +14,7 @@ export_credentials.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# dokumentasi dan changelog
+game_guide.md
+update_ime.md
