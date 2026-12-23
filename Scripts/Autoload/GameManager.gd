@@ -14,8 +14,11 @@ const START_BAIT_QTY := 10
 var coins: int = START_COINS
 ## Array of { "item_id": String, "quantity": int }
 var bag: Array = []
-## Umpan aktif (boleh kosong). Pancingan tidak perlu equip: yang terbaik otomatis dipakai.
+## Umpan aktif (boleh kosong). Pancingan tidak wajib equip: default rod terbaik otomatis;
+## `selected_rod` menyimpan pilihan manual dari roda equip HUD.
 var active_bait: String = ""
+## Pilihan pancingan manual ("" = otomatis pakai bar_bonus tertinggi yang dimiliki).
+var selected_rod: String = ""
 var unlocked_maps: Dictionary = {"map_1": true, "map_2": false, "map_3": false}
 ## True kalau ada UI (bag/shop/minigame) terbuka — Player blok gerak saat ini.
 var ui_open := false
@@ -107,6 +110,10 @@ func remove_item(item_id: String, qty: int = 1) -> void:
 	if active_bait == item_id and item_count(item_id) <= 0:
 		active_bait = ""
 		SignalBus.equipped_slots_updated.emit()
+	# Pilihan manual pancingan hilang -> balik ke otomatis.
+	if selected_rod == item_id and item_count(item_id) <= 0:
+		selected_rod = ""
+		SignalBus.equipped_slots_updated.emit()
 	SignalBus.bag_updated.emit()
 
 func bag_full_for(item_id: String) -> bool:
@@ -129,8 +136,11 @@ func bag_room_for(item_id: String) -> int:
 
 # --- pancingan otomatis & umpan aktif ---
 
-## Pancingan terbaik yang dimiliki (bar_bonus tertinggi); "" kalau belum punya.
+## Pancingan aktif: pilihan manual (`selected_rod`) kalau masih dimiliki, kalau tidak
+## rod dengan `bar_bonus` tertinggi. "" kalau belum punya pancingan sama sekali.
 func active_rod() -> String:
+	if selected_rod != "" and bag_find(selected_rod) >= 0:
+		return selected_rod
 	var best := ""
 	var best_bonus := -INF
 	for id in DataManager.RODS:
@@ -141,6 +151,23 @@ func active_rod() -> String:
 			best_bonus = bonus
 			best = id
 	return best
+
+## Pilih pancingan aktif manual (roda equip HUD). False kalau tidak dimiliki.
+func set_active_rod(id: String) -> bool:
+	if not DataManager.RODS.has(id) or bag_find(id) < 0:
+		return false
+	if selected_rod == id:
+		return true
+	selected_rod = id
+	SignalBus.equipped_slots_updated.emit()
+	return true
+
+## Lepas pilihan manual -> pancingan terbaik yang dimiliki dipakai lagi (otomatis).
+func clear_selected_rod() -> void:
+	if selected_rod == "":
+		return
+	selected_rod = ""
+	SignalBus.equipped_slots_updated.emit()
 
 func has_rod_equipped() -> bool:
 	return active_rod() != ""

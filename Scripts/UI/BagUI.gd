@@ -2,7 +2,8 @@ extends Control
 class_name BagUI
 ## Tas gaya tutorial: panel ramping 684x339 dengan kartu profil kiri (TAS, koin,
 ## pemancing, baris Pancingan & Umpan aktif) + grid 5x3 di kanan + strip detail.
-## B = buka/tutup, Esc = tutup, Panah/WASD = pindah pilihan, E = pasang/lepas umpan,
+## B = buka/tutup, Esc = tutup, tombol X kanan-atas / klik area luar panel = tutup,
+## Panah/WASD = pindah pilihan, E = pasang/lepas umpan,
 ## X = buang 1 item terpilih. Equip hanya untuk umpan; pancingan otomatis.
 ## Tanpa baris hint tombol di panel (hanya label shortcut di tombol aksi).
 
@@ -20,6 +21,8 @@ const DETAIL_SIZE := Vector2(438, 69)
 const EQUIP_ROW_1_POS := Vector2(9, 231)
 const EQUIP_ROW_2_POS := Vector2(9, 273)
 const EQUIP_ROW_SIZE := Vector2(180, 36)
+const CLOSE_BTN_SIZE := 26.0
+const CLOSE_BTN_POS := Vector2(PANEL_W - CLOSE_BTN_SIZE - 10.0, 10.0)
 const PORTRAIT_TEX := "res://Assets/Sprites/Chara/MC/Walk front (1).png"
 const DISCARD_KEY := KEY_X
 
@@ -60,15 +63,19 @@ var _detail_name: Label
 var _detail_meta: Label
 var _discard_btn: Button
 var _bait_btn: Button
+var _dim: ColorRect
+var _close_btn: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.55)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim.gui_input.connect(_on_backdrop_gui_input)
+	add_child(_dim)
 
 	_panel = Panel.new()
 	_panel.anchor_left = 0.5
@@ -79,12 +86,14 @@ func _ready() -> void:
 	_panel.offset_right = PANEL_W * 0.5
 	_panel.offset_top = -PANEL_H * 0.5
 	_panel.offset_bottom = PANEL_H * 0.5
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 4))
 	add_child(_panel)
 
 	_build_profile()
 	_build_grid()
 	_build_detail()
+	_build_close_button()
 
 	SignalBus.bag_updated.connect(_refresh)
 	SignalBus.equipped_slots_updated.connect(_refresh)
@@ -304,6 +313,20 @@ func _build_detail() -> void:
 	_discard_btn.visible = false
 	_detail_panel.add_child(_discard_btn)
 
+## Tombol X di sudut kanan-atas panel: tutup tas (sama dengan [Esc]).
+func _build_close_button() -> void:
+	_close_btn = _make_button("×", CLOSE_BTN_POS, Vector2(CLOSE_BTN_SIZE, CLOSE_BTN_SIZE))
+	_close_btn.tooltip_text = "Tutup tas [Esc]"
+	_close_btn.add_theme_font_size_override("font_size", 14)
+	_close_btn.add_theme_color_override("font_color", COL_TEXT)
+	_close_btn.add_theme_color_override("font_hover_color", COL_GOLD)
+	_close_btn.add_theme_color_override("font_pressed_color", COL_GOLD)
+	_close_btn.pressed.connect(_on_close_pressed)
+	_panel.add_child(_close_btn)
+	# Ukuran di-set setelah masuk tree: cache minimum size tema baru valid,
+	# jadi tombol bisa persis kotak 26x26 (bukan ikut margin tema default).
+	_close_btn.size = Vector2(CLOSE_BTN_SIZE, CLOSE_BTN_SIZE)
+
 func _make_button(text: String, pos: Vector2, sz: Vector2) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -341,6 +364,21 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+
+## Klik area kosong (di luar panel tas) = tutup tas.
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	accept_event()
+	_on_close_pressed()
+
+## Tutup tas + SFX; dipakai tombol X kanan-atas dan klik area luar panel.
+func _on_close_pressed() -> void:
+	if not visible:
+		return
+	close()
+	SFX.play("ui")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -445,7 +483,8 @@ func _refresh_profile() -> void:
 	if rod_id == "" or DataManager.item_icon(rod_id) == null:
 		rod_id = "rod_basic"
 	_rod_icon.texture = DataManager.item_icon(rod_id)
-	_rod_label.text = "Pancingan (auto)"
+	_rod_label.text = ("Pancingan (auto)" if GameManager.selected_rod == ""
+		else "Pancingan: %s" % DataManager.display_name(rod_id))
 
 	var bait_id: String = GameManager.equipped_bait()
 	var active := bait_id != ""

@@ -32,25 +32,31 @@ func _is_fishing() -> bool:
 	return _machine.state != FishingMachine.State.IDLE
 
 func _update_animation() -> void:
+	var dir_name := _dir_name(_facing)
 	if _is_fishing():
-		var fish_dir := "down"
-		if abs(_facing.x) > abs(_facing.y):
-			fish_dir = "right" if _facing.x > 0 else "left"
-		else:
-			fish_dir = "front" if _facing.y > 0 else "back"
-		_anim.play("fishing_" + fish_dir)
+		_anim.play("fishing_" + dir_name)
 		return
-
-	var dir_name := "front"
-	if abs(_facing.x) > abs(_facing.y):
-		dir_name = "right" if _facing.x > 0 else "left"
-	else:
-		dir_name = "front" if _facing.y > 0 else "back"
-
 	if velocity.length_squared() > 1.0:
 		_anim.play("walk_" + dir_name)
 	else:
 		_anim.play("idle_" + dir_name)
+
+## Nama arah (4 arah, sumbu dominan) dari sebuah vektor arah.
+func _dir_name(v: Vector2) -> String:
+	if absf(v.x) > absf(v.y):
+		return "right" if v.x > 0.0 else "left"
+	return "front" if v.y > 0.0 else "back"
+
+## Putar hadap ke titik target (4 arah). Dipakai saat mulai mancing supaya
+## animasi fishing_* menghadap air, bukan arah jalan terakhir.
+func _face_toward(target: Vector2) -> void:
+	var d := target - global_position
+	if d.length() < 0.5:
+		return
+	if absf(d.x) > absf(d.y):
+		_facing = Vector2(signf(d.x), 0.0)
+	else:
+		_facing = Vector2(0.0, signf(d.y))
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc = batalkan mancing (hanya saat state mancing aktif)
@@ -77,7 +83,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if z.is_in_group("fishing_zone"):
-		_machine.start_fishing(str(z.get("map_id")), z.global_position)
+		# Arah hadap + titik lempar diambil dari bentuk air zona lalu dicek ke tile
+		# air (kalau arahnya menghadap darat, dibalik ke sisi berair), bukan arah
+		# jalan terakhir: karakter selalu menghadap perairan saat mancing.
+		var target: Vector2 = z.global_position
+		if z.has_method("cast_point_from"):
+			target = z.cast_point_from(global_position)
+		_face_toward(target)
+		_machine.start_fishing(str(z.get("map_id")), target)
 	elif z.is_in_group("shop_zone"):
 		GameUI.open_shop(z)
 	elif z.is_in_group("unlock_booth"):

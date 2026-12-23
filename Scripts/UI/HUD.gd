@@ -1,7 +1,8 @@
 extends Control
 class_name HUD
 ## HUD — tombol menu (≡) kiri-atas, koin kanan-atas (klik = tas),
-## 2 slot equip berikon di pinggir kanan, prompt zona, notifikasi.
+## 2 slot equip berikon di pinggir kanan (klik = roda pilih pancingan/umpan),
+## prompt zona, notifikasi.
 
 const COL_BG := Color(0.12, 0.10, 0.08, 0.85)
 const COL_BORDER := Color(0.85, 0.68, 0.30, 1.0)
@@ -164,7 +165,7 @@ func _build_slot(i: int) -> void:
 		b.offset_bottom = SLOT_SIZE + SLOT_GAP * 0.5
 	b.tooltip_text = "Pancingan" if i == 0 else "Umpan"
 	_style_button(b)
-	b.pressed.connect(_on_inventory_pressed)
+	b.pressed.connect(_on_equip_slot.bind(i))
 
 	var icon := TextureRect.new()
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -195,6 +196,13 @@ func _build_slot(i: int) -> void:
 	slot_icons.append(icon)
 	slot_counts.append(cnt)
 
+## Klik slot equip (0 = pancingan, 1 = umpan) membuka roda pilihan khusus jenis itu.
+func _on_equip_slot(i: int) -> void:
+	if GameManager.fishing_active or GameUI.shop.visible or GameUI.minigame.visible:
+		return
+	GameUI.open_equip_wheel("rod" if i == 0 else "bait")
+
+## Pill koin: klik = buka/tutup tas.
 func _on_inventory_pressed() -> void:
 	if GameManager.fishing_active or GameUI.shop.visible or GameUI.minigame.visible:
 		return
@@ -231,11 +239,12 @@ func _set_slot(i: int, item_id: String, count: int, show_count: bool) -> void:
 	slot_counts[i].text = "x%d" % count
 	slot_buttons[i].modulate = Color.WHITE if filled else Color(1, 1, 1, 0.45)
 	if filled:
-		slot_buttons[i].tooltip_text = "%s: %s%s — klik: buka tas" % [
+		slot_buttons[i].tooltip_text = "%s: %s%s — klik: pilih %s" % [
 			"Pancingan" if i == 0 else "Umpan",
 			DataManager.display_name(item_id),
 			(" x%d" % count) if show_count else "",
+			"pancingan" if i == 0 else "umpan",
 		]
 	else:
-		slot_buttons[i].tooltip_text = ("Belum punya pancingan — klik: buka tas" if i == 0
-			else "Umpan belum dipasang — klik: buka tas")
+		slot_buttons[i].tooltip_text = ("Belum punya pancingan — klik: pilih pancingan" if i == 0
+			else "Umpan belum dipasang — klik: pilih umpan")

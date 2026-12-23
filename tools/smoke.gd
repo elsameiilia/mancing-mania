@@ -10,6 +10,12 @@ func _ready() -> void:
 	# lalu mulai dari kondisi new game yang deterministik.
 	if SaveManager.slot_prefix != SaveManager.TEST_SLOT_PREFIX:
 		fails.append("run headless harus otomatis pakai slot tes, dapat '%s'" % SaveManager.slot_prefix)
+	# scene tes (res://tools/...) juga harus dianggap mode tes walau dibuka dengan jendela biasa:
+	# tanpa ini, autosave menulis item tes ke save pemain asli.
+	if not SaveManager._is_test_run():
+		fails.append("scene tools harus dianggap mode tes (tanpa ini save asli bisa tertimpa)")
+	if not SaveManager._tools_scene_active():
+		fails.append("scene aktif res://tools/smoke.tscn harus terdeteksi sebagai scene tes")
 	SaveManager.slot_prefix = SaveManager.TEST_SLOT_PREFIX
 	SaveManager.profile_path = SaveManager.TEST_PROFILE_PATH
 	SaveManager.legacy_path = SaveManager.TEST_LEGACY_PATH
@@ -1992,7 +1998,7 @@ func _run_interactive() -> void:
 		fails.append("autoload GameUI hilang")
 		_finish(fails)
 		return
-	for fn in ["shop_visible", "open_shop", "close_shop", "toggle_bag", "open_minigame", "cancel_minigame"]:
+	for fn in ["shop_visible", "open_shop", "close_shop", "toggle_bag", "open_minigame", "cancel_minigame", "open_equip_wheel"]:
 		if not gui.has_method(fn):
 			fails.append("GameUI." + fn + " tidak ada")
 	if gui.get("catch_popup") == null:
@@ -2005,7 +2011,7 @@ func _run_interactive() -> void:
 
 	# Root UI di CanvasLayer harus seluas viewport (bug lama: size 0x0)
 	var vp_size := get_viewport().get_visible_rect().size
-	for nm in ["hud", "bag", "shop", "minigame", "catch_popup"]:
+	for nm in ["hud", "bag", "wheel", "shop", "minigame", "catch_popup"]:
 		var c = gui.get(nm)
 		if c is Control and (c as Control).size != vp_size:
 			fails.append("%s harus seluas viewport (%s vs %s)" % [nm, str((c as Control).size), str(vp_size)])
@@ -2202,11 +2208,162 @@ func _run_interactive() -> void:
 		fails.append("Esc harus menutup tas")
 	gui.bag.close()
 
-	# klik slot equip HUD juga membuka tas (belum ada menu pilihan terpisah)
-	hud.slot_buttons[0].pressed.emit()
+	# tombol X kanan-atas panel tas: harus ada, di pojok kanan-atas, tidak menumpuk grid
+	gui.bag.open()
+	if gui.bag._close_btn == null or gui.bag._dim == null:
+		fails.append("tas harus punya tombol X + latar redup untuk tutup")
+	else:
+		var bag_rect_x: Rect2 = gui.bag._panel.get_global_rect()
+		var x_rect: Rect2 = gui.bag._close_btn.get_global_rect()
+		if not bag_rect_x.encloses(x_rect):
+			fails.append("tombol X harus di dalam panel tas: %s vs %s" % [str(x_rect), str(bag_rect_x)])
+		if absf(x_rect.end.x - (bag_rect_x.end.x - 10.0)) > 0.5 or absf(x_rect.position.y - (bag_rect_x.position.y + 10.0)) > 0.5:
+			fails.append("tombol X harus menempel pojok kanan-atas panel: %s (panel %s)" % [str(x_rect), str(bag_rect_x)])
+		if gui.bag._close_btn.text != "×":
+			fails.append("tombol X tas harus berlabel '×', dapat '%s'" % gui.bag._close_btn.text)
+		if gui.bag._close_btn.get_global_rect().intersects(gui.bag._grid.get_global_rect()):
+			fails.append("tombol X tidak boleh menumpuk grid tas")
+		if gui.bag._dim.size != vp_size or gui.bag._dim.mouse_filter != Control.MOUSE_FILTER_STOP:
+			fails.append("latar tas harus seluas layar & menangkap klik (area kosong)")
+		if gui.bag._panel.mouse_filter != Control.MOUSE_FILTER_STOP:
+			fails.append("panel tas harus menangkap klik supaya klik di dalam tidak menutup")
+		gui.bag._close_btn.pressed.emit()
+		if gui.bag.visible:
+			fails.append("klik tombol X harus menutup tas")
+	# klik area kosong (luar panel) menutup tas; klik di dalam panel tidak menutup
+	gui.bag.open()
+	var bag_rect_c: Rect2 = gui.bag._panel.get_global_rect()
+	var spot_out := Vector2(6.0, vp_size.y - 6.0)
+	if bag_rect_c.has_point(spot_out):
+		spot_out = Vector2(vp_size.x - 6.0, 6.0)
+	_click(spot_out)
+	if gui.bag.visible:
+		fails.append("klik di area kosong (luar panel) harus menutup tas")
+	gui.bag.open()
+	_click(bag_rect_c.position + bag_rect_c.size * 0.5)
 	if not gui.bag.visible:
-		fails.append("klik slot pancingan HUD harus membuka tas")
+		fails.append("klik di dalam panel tas tidak boleh menutup")
 	gui.bag.close()
+
+	# roda equip HUD: klik slot pancingan = roda khusus pancingan, slot umpan = roda khusus umpan
+	if GameManager.bag_find("rod_pro") >= 0:
+		GameManager.remove_item("rod_pro", 1)
+	if GameManager.bag_find("rod_basic") < 0:
+		GameManager.add_item("rod_basic", 1)
+	hud.slot_buttons[0].pressed.emit()
+	if not gui.wheel.visible:
+		fails.append("klik slot pancingan HUD harus membuka roda pancingan")
+	if gui.bag.visible:
+		fails.append("klik slot pancingan HUD tidak boleh membuka tas lagi")
+	if gui.wheel.kind != "rod" or gui.wheel.items.size() != DataManager.RODS.size():
+		fails.append("roda pancingan harus berisi semua pancingan (%d), dapat kind '%s' %d item" % [
+			DataManager.RODS.size(), gui.wheel.kind, gui.wheel.items.size()])
+	for rid in DataManager.RODS:
+		if not gui.wheel.items.has(rid):
+			fails.append("roda pancingan kehilangan " + rid)
+	# geometri roda: tiap item punya segmen sendiri; hub & pojok layar bukan segmen
+	for wi in gui.wheel.items.size():
+		var seg_pt: Vector2 = gui.wheel.segment_center(wi)
+		if gui.wheel.segment_at_point(seg_pt) != wi:
+			fails.append("hit-test segmen pancingan %d gagal di %s" % [wi, str(seg_pt)])
+	if gui.wheel.segment_at_point(gui.wheel.center()) != -1:
+		fails.append("titik tengah roda harus hub (bukan segmen)")
+	if gui.wheel.segment_at_point(Vector2(4, 4)) != -1:
+		fails.append("pojok layar harus di luar roda equip")
+	# item belum dimiliki = terkunci; klik menampilkan harga + cara mendapatkannya
+	var pro_i: int = gui.wheel.items.find("rod_pro")
+	if pro_i < 0:
+		fails.append("rod_pro harus ada di roda pancingan")
+	else:
+		if gui.wheel.is_unlocked("rod_pro"):
+			fails.append("rod_pro harus terkunci selama belum dimiliki")
+		gui.wheel.activate(pro_i)
+		if not gui.wheel.visible:
+			fails.append("klik segmen terkunci tidak boleh menutup roda")
+		if gui.wheel.picked != pro_i:
+			fails.append("segmen terkunci yang diklik harus ditandai terpilih")
+		if not gui.wheel._info_name.text.contains("Pro"):
+			fails.append("panel info harus menampilkan nama item, dapat '%s'" % gui.wheel._info_name.text)
+		if not gui.wheel._info_price.text.contains("150"):
+			fails.append("panel info harus menampilkan harga 150 koin, dapat '%s'" % gui.wheel._info_price.text)
+		if not gui.wheel._info_obtain.text.contains("Toko"):
+			fails.append("panel info harus menyebut cara dapat (toko), dapat '%s'" % gui.wheel._info_obtain.text)
+	# item dimiliki: klik = dipakai lalu roda tertutup
+	var basic_i: int = gui.wheel.items.find("rod_basic")
+	if basic_i >= 0:
+		gui.wheel.activate(basic_i)
+		if GameManager.active_rod() != "rod_basic" or GameManager.selected_rod != "rod_basic":
+			fails.append("klik segmen pancingan dimiliki harus memakainya")
+		if gui.wheel.visible:
+			fails.append("memilih pancingan harus menutup roda")
+		GameManager.clear_selected_rod()
+	# Esc menutup roda; MenuUI harus menganggap roda sebagai UI aktif (tidak buka menu jeda)
+	hud.slot_buttons[0].pressed.emit()
+	MenuUI._input(_press("cancel_fishing"))
+	if MenuUI.visible:
+		fails.append("Esc saat roda equip terbuka tidak boleh membuka menu jeda")
+		MenuUI.close()
+	gui._unhandled_input(_press("cancel_fishing"))
+	if gui.wheel.visible:
+		fails.append("Esc harus menutup roda equip")
+	# roda umpan: hanya umpan (tidak campur pancingan)
+	if GameManager.item_count("bait_bobber") <= 0:
+		GameManager.add_item("bait_bobber", 5)
+	if GameManager.item_count("bait_seaweed") > 0:
+		GameManager.remove_item("bait_seaweed", GameManager.item_count("bait_seaweed"))
+	hud.slot_buttons[1].pressed.emit()
+	if not gui.wheel.visible or gui.wheel.kind != "bait":
+		fails.append("klik slot umpan HUD harus membuka roda umpan")
+	if gui.wheel.items.size() != DataManager.BAITS.size():
+		fails.append("roda umpan harus berisi semua umpan (%d), dapat %d" % [
+			DataManager.BAITS.size(), gui.wheel.items.size()])
+	for bid in gui.wheel.items:
+		if not DataManager.BAITS.has(bid):
+			fails.append("roda umpan tidak boleh berisi non-umpan: " + bid)
+	# geometri roda umpan (3 segmen): tiap item kena di segmennya sendiri
+	for wi2 in gui.wheel.items.size():
+		var seg_pt2: Vector2 = gui.wheel.segment_center(wi2)
+		if gui.wheel.segment_at_point(seg_pt2) != wi2:
+			fails.append("hit-test segmen umpan %d gagal di %s" % [wi2, str(seg_pt2)])
+	# umpan tanpa stok = terkunci: harga + cara dapat muncul, roda tetap terbuka
+	var weed_i: int = gui.wheel.items.find("bait_seaweed")
+	if weed_i >= 0:
+		if gui.wheel.is_unlocked("bait_seaweed"):
+			fails.append("umpan tanpa stok harus terkunci")
+		gui.wheel.activate(weed_i)
+		if not gui.wheel.visible:
+			fails.append("klik umpan terkunci tidak boleh menutup roda")
+		if not gui.wheel._info_price.text.contains(str(DataManager.price_of("bait_seaweed"))):
+			fails.append("harga umpan terkunci harus tampil, dapat '%s'" % gui.wheel._info_price.text)
+		if not gui.wheel._info_obtain.text.contains("Toko"):
+			fails.append("cara dapat umpan terkunci harus tampil, dapat '%s'" % gui.wheel._info_obtain.text)
+	# umpan dimiliki: klik = pasang, lalu roda tertutup
+	var bobber_i: int = gui.wheel.items.find("bait_bobber")
+	if bobber_i >= 0:
+		if GameManager.equipped_bait() != "":
+			GameManager.toggle_bait(GameManager.equipped_bait())
+		gui.wheel.activate(bobber_i)
+		if GameManager.equipped_bait() != "bait_bobber":
+			fails.append("klik segmen umpan dimiliki harus memasang umpan")
+		if gui.wheel.visible:
+			fails.append("memilih umpan harus menutup roda")
+		GameManager.toggle_bait("bait_bobber")
+	# klik nyata: di luar roda menutup; di segmen memilih item
+	hud.slot_buttons[0].pressed.emit()
+	if not gui.wheel.visible:
+		fails.append("roda pancingan harus bisa dibuka ulang")
+	var outside_pt := Vector2(6.0, vp_size.y - 6.0)
+	if gui.wheel._info.get_global_rect().has_point(outside_pt):
+		outside_pt = Vector2(vp_size.x - 6.0, 6.0)
+	_click(outside_pt)
+	if gui.wheel.visible:
+		fails.append("klik di luar roda equip harus menutupnya")
+	hud.slot_buttons[0].pressed.emit()
+	_click(gui.wheel.segment_center(0))
+	if gui.wheel.visible:
+		fails.append("klik nyata di segmen roda harus menutup setelah memilih")
+	GameManager.clear_selected_rod()
+	GameManager.active_bait = ""
 
 	# pastikan rod+bait siap (rod otomatis aktif, umpan cukup punya stok)
 	if GameManager.bag_find("rod_basic") < 0:
@@ -2317,6 +2474,97 @@ func _run_interactive() -> void:
 		fails.append("tas harus bisa dibuka setelah batal mancing")
 	else:
 		gui.bag.close()
+
+	# arah mancing: karakter menghadap bentuk air zona (bukan arah jalan terakhir)
+	var fz_script = load("res://Scripts/World/FishingZone.gd")
+	var facing_cases := [
+		["utara", PackedVector2Array([Vector2(-40, -90), Vector2(40, -90), Vector2(40, -40), Vector2(-40, -40)]), "fishing_back"],
+		["selatan", PackedVector2Array([Vector2(-40, 40), Vector2(40, 40), Vector2(40, 90), Vector2(-40, 90)]), "fishing_front"],
+		["timur", PackedVector2Array([Vector2(40, -40), Vector2(90, -40), Vector2(90, 40), Vector2(40, 40)]), "fishing_right"],
+		["barat", PackedVector2Array([Vector2(-90, -40), Vector2(-40, -40), Vector2(-40, 40), Vector2(-90, 40)]), "fishing_left"],
+	]
+	for fc in facing_cases:
+		var fz = fz_script.new()
+		fz.map_id = "map_1"
+		var fpoly := CollisionPolygon2D.new()
+		fpoly.polygon = fc[1]
+		fz.add_child(fpoly)
+		tree.root.add_child(fz)
+		pl.global_position = Vector2.ZERO
+		pl._facing = Vector2.DOWN  # arah jalan terakhir sengaja salah
+		gui._process(0.0)
+		pl._zones = [fz]
+		GameManager.fishing_active = false
+		pl._machine.state = pl._machine.State.IDLE
+		var rect := Rect2(fc[1][0], Vector2.ZERO)
+		for p in fc[1]:
+			rect = rect.expand(p)
+		var target: Vector2 = fz.cast_point_from(pl.global_position)
+		if not rect.has_point(target):
+			fails.append("cast_point_from air %s harus jatuh di dalam air, dapat %s (rect %s)" % [fc[0], str(target), str(rect)])
+		pl._unhandled_input(_press("interact"))
+		if pl._machine.state != pl._machine.State.CAST_IDLE:
+			fails.append("F di zona mancing (air %s) harus mulai mancing" % fc[0])
+		pl._update_animation()
+		if str(pl._anim.animation) != fc[2]:
+			fails.append("mancing ke air %s harus animasi %s, dapat '%s'" % [fc[0], fc[2], str(pl._anim.animation)])
+		var bob: Vector2 = pl._machine._bobber_local
+		if bob.length() > float(pl._machine.BOB_CAST_DISTANCE) + 0.5:
+			fails.append("bobber air %s harus dalam jarak lempar %.0f, dapat %s" % [fc[0], float(pl._machine.BOB_CAST_DISTANCE), str(bob)])
+		if pl._dir_name(bob) != pl._dir_name(pl._facing):
+			fails.append("arah bobber harus searah hadap karakter (air %s): bobber %s vs hadap %s" % [fc[0], str(bob), str(pl._facing)])
+		if pl._machine._cast_target.distance_to(target) > 0.5:
+			fails.append("titik lempar harus sama dengan cast_point_from (air %s)" % fc[0])
+		pl._machine.cancel_fishing()
+		pl._zones = []
+		fz.queue_free()
+	# pemain sudah berdiri di dalam air: hadap ke bagian air yang lebih dalam
+	var fz_in = fz_script.new()
+	fz_in.map_id = "map_1"
+	var poly_in := CollisionPolygon2D.new()
+	poly_in.polygon = PackedVector2Array([Vector2(-60, -60), Vector2(60, -60), Vector2(60, 60), Vector2(-60, 60)])
+	fz_in.add_child(poly_in)
+	tree.root.add_child(fz_in)
+	pl.global_position = Vector2(0, -52)
+	pl._facing = Vector2.DOWN
+	gui._process(0.0)
+	pl._zones = [fz_in]
+	GameManager.fishing_active = false
+	pl._machine.state = pl._machine.State.IDLE
+	pl._unhandled_input(_press("interact"))
+	pl._update_animation()
+	if str(pl._anim.animation) != "fishing_front":
+		fails.append("di dalam air dekat tepi utara harus menghadap ke dalam air (fishing_front), dapat '%s'" % str(pl._anim.animation))
+	pl._machine.cancel_fishing()
+	pl._zones = []
+	fz_in.queue_free()
+	# zona dengan CollisionShape2D persegi panjang (bentuk yang dipakai FishingZone_Map2)
+	var fz_rect = fz_script.new()
+	fz_rect.map_id = "map_1"
+	var rect_shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(80, 60)
+	rect_shape.shape = box
+	rect_shape.position = Vector2(70, 0)
+	fz_rect.add_child(rect_shape)
+	tree.root.add_child(fz_rect)
+	pl.global_position = Vector2.ZERO
+	pl._facing = Vector2.LEFT  # arah jalan terakhir sengaja menjauh dari air
+	gui._process(0.0)
+	pl._zones = [fz_rect]
+	GameManager.fishing_active = false
+	pl._machine.state = pl._machine.State.IDLE
+	var rect_target: Vector2 = fz_rect.cast_point_from(pl.global_position)
+	if not Rect2(Vector2(30, -30), Vector2(80, 60)).has_point(rect_target):
+		fails.append("cast_point_from persegi panjang harus di dalam air, dapat %s" % str(rect_target))
+	pl._unhandled_input(_press("interact"))
+	pl._update_animation()
+	if str(pl._anim.animation) != "fishing_right":
+		fails.append("mancing ke kotak air di timur harus fishing_right, dapat '%s'" % str(pl._anim.animation))
+	pl._machine.cancel_fishing()
+	pl._zones = []
+	fz_rect.queue_free()
+	pl.global_position = Vector2.ZERO
 
 	# toko: 2 tab (Beli/Jual), list + panel detail, stepper jumlah, dialog, Esc/F tutup
 	var shop_zone_scn = load("res://Scripts/World/ShopZone.gd")
@@ -2485,6 +2733,47 @@ func _run_interactive() -> void:
 		fails.append("beli rod_pro harus masuk tas & otomatis jadi rod aktif")
 	if gui.shop._is_listed("buy", "rod_pro"):
 		fails.append("rod_pro yang sudah dimiliki harus hilang dari daftar beli")
+	# tombol [×] kanan-atas panel toko + klik area kosong = tutup toko (sama seperti tas)
+	if gui.shop._close_btn == null or gui.shop._dim == null:
+		fails.append("toko harus punya tombol × + latar redup untuk tutup")
+	else:
+		var shop_rect_x: Rect2 = gui.shop._panel.get_global_rect()
+		var sx_rect: Rect2 = gui.shop._close_btn.get_global_rect()
+		if not shop_rect_x.encloses(sx_rect):
+			fails.append("tombol × toko harus di dalam panel: %s vs %s" % [str(sx_rect), str(shop_rect_x)])
+		if absf(sx_rect.end.x - (shop_rect_x.end.x - 10.0)) > 0.5 or absf(sx_rect.position.y - (shop_rect_x.position.y + 10.0)) > 0.5:
+			fails.append("tombol × toko harus menempel pojok kanan-atas panel: %s (panel %s)" % [str(sx_rect), str(shop_rect_x)])
+		if gui.shop._close_btn.text != "×":
+			fails.append("tombol × toko harus berlabel '×', dapat '%s'" % gui.shop._close_btn.text)
+		if sx_rect.size != Vector2(gui.shop.CLOSE_BTN_SIZE, gui.shop.CLOSE_BTN_SIZE):
+			fails.append("tombol × toko harus kotak %sx%s, dapat %s" % [
+				str(gui.shop.CLOSE_BTN_SIZE), str(gui.shop.CLOSE_BTN_SIZE), str(sx_rect.size)])
+		if gui.shop._dim.size != vp_size or gui.shop._dim.mouse_filter != Control.MOUSE_FILTER_STOP:
+			fails.append("latar toko harus seluas layar & menangkap klik (area kosong)")
+		if gui.shop._panel.mouse_filter != Control.MOUSE_FILTER_STOP:
+			fails.append("panel toko harus menangkap klik supaya klik di dalam tidak menutup")
+		gui.shop._close_btn.pressed.emit()
+		if gui.shop.visible:
+			fails.append("klik tombol × harus menutup toko")
+		if SFX.last_played != "vo_shop_bye":
+			fails.append("tutup toko lewat × harus memutar VO vo_shop_bye, dapat '%s'" % SFX.last_played)
+		if SFX.overlay_key != "":
+			fails.append("overlay BGM toko harus bersih setelah ditutup lewat ×")
+	# klik area kosong (luar panel) menutup toko; klik di dalam panel tidak menutup
+	gui.open_shop(sz)
+	var shop_rect_c: Rect2 = gui.shop._panel.get_global_rect()
+	var s_spot := Vector2(6.0, vp_size.y - 6.0)
+	if shop_rect_c.has_point(s_spot):
+		s_spot = Vector2(vp_size.x - 6.0, 6.0)
+	_click(s_spot)
+	if gui.shop.visible:
+		fails.append("klik di area kosong (luar panel) harus menutup toko")
+	if SFX.last_played != "vo_shop_bye":
+		fails.append("klik luar panel toko harus memutar VO vo_shop_bye, dapat '%s'" % SFX.last_played)
+	gui.open_shop(sz)
+	_click(shop_rect_c.position + Vector2(shop_rect_c.size.x * 0.5, shop_rect_c.size.y - 12.0))
+	if not gui.shop.visible:
+		fails.append("klik di dalam panel toko tidak boleh menutup")
 	# Esc menutup toko (tick ui + VO penutup, overlay BGM bersih)
 	gui._unhandled_input(_press("cancel_fishing"))
 	if gui.shop_visible():
@@ -2832,6 +3121,20 @@ func _press(action: String) -> InputEventAction:
 	e.action = action
 	e.pressed = true
 	return e
+
+## Klik kiri nyata di viewport (posisi = koordinat viewport) untuk tes hit-test GUI.
+func _click(pos: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.position = pos
+	mv.global_position = pos
+	get_viewport().push_input(mv, true)
+	for pressed in [true, false]:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = pressed
+		mb.position = pos
+		mb.global_position = pos
+		get_viewport().push_input(mb, true)
 
 ## Tekan tombol keyboard fisik (mis. KEY_X untuk batalkan mancing).
 func _press_key(keycode: Key) -> InputEventKey:
