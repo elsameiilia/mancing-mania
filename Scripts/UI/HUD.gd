@@ -1,7 +1,8 @@
 extends Control
 class_name HUD
 ## HUD — tombol menu (≡) kiri-atas, koin kanan-atas (klik = tas),
-## 2 slot equip berikon di pinggir kanan, prompt zona, notifikasi.
+## 2 slot equip berikon di pinggir kanan (klik = roda pilih pancingan/umpan),
+## prompt zona, notifikasi.
 
 const COL_BG := Color(0.12, 0.10, 0.08, 0.85)
 const COL_BORDER := Color(0.85, 0.68, 0.30, 1.0)
@@ -14,11 +15,14 @@ const COIN_PANEL_H := 36.0
 const SLOT_SIZE := 56.0
 const SLOT_GAP := 8.0
 const SLOT_ICON_SIZE := 40.0
+const PROMPT_SCENE := preload("res://Scenes/UI/PromptBackground.tscn")
 
 var coins_label: Label
 var coin_panel: Button
 var menu_button: Button
+var prompt_panel: PanelContainer
 var prompt_label: Label
+var notify_panel: PanelContainer
 var notify_label: Label
 var slot_buttons: Array[Button] = []
 var slot_icons: Array[TextureRect] = []
@@ -35,34 +39,17 @@ func _ready() -> void:
 	coin_panel = _build_coin_button()
 	add_child(coin_panel)
 
-	prompt_label = _label("")
-	prompt_label.anchor_left = 0.5
-	prompt_label.anchor_right = 0.5
-	prompt_label.anchor_top = 1.0
-	prompt_label.anchor_bottom = 1.0
-	prompt_label.offset_left = -240
-	prompt_label.offset_right = 240
-	prompt_label.offset_top = -44
-	prompt_label.offset_bottom = -16
-	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 16)
+	prompt_panel = _spawn_prompt_panel(true)
+	prompt_label = _panel_label(prompt_panel)
 
-	notify_label = _label("")
-	notify_label.anchor_left = 0.5
-	notify_label.anchor_right = 0.5
-	notify_label.offset_left = -260
-	notify_label.offset_right = 260
-	notify_label.offset_top = 8
-	notify_label.offset_bottom = 34
-	notify_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notify_label.add_theme_font_size_override("font_size", 15)
-	notify_label.visible = false
+	notify_panel = _spawn_prompt_panel(false)
+	notify_label = _panel_label(notify_panel)
 
 	for i in 2:
 		_build_slot(i)
 
 	SignalBus.coins_updated.connect(_on_coins_updated)
-	SignalBus.prompt_changed.connect(func(t: String): prompt_label.text = t)
+	SignalBus.prompt_changed.connect(_on_prompt_changed)
 	SignalBus.notify.connect(_on_notify)
 	SignalBus.equipped_slots_updated.connect(_refresh_equip)
 	SignalBus.bag_updated.connect(_refresh_equip)
@@ -72,7 +59,38 @@ func _process(delta: float) -> void:
 	if _notify_timer > 0.0:
 		_notify_timer -= delta
 		if _notify_timer <= 0.0:
-			notify_label.visible = false
+			notify_panel.visible = false
+
+## Instance scene PromptBackground (background + label) di tengah atas/bawah layar.
+## Ukuran diambil dari scene, jadi kalau scene diubah panel ikut menyesuaikan.
+func _spawn_prompt_panel(at_bottom: bool) -> PanelContainer:
+	var p := PROMPT_SCENE.instantiate() as PanelContainer
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sz := Vector2(p.offset_right - p.offset_left, p.offset_bottom - p.offset_top)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.offset_left = -sz.x * 0.5
+	p.offset_right = sz.x * 0.5
+	if at_bottom:
+		p.anchor_top = 1.0
+		p.anchor_bottom = 1.0
+		p.offset_top = -(sz.y + 8.0)
+		p.offset_bottom = -8.0
+	else:
+		p.anchor_top = 0.0
+		p.anchor_bottom = 0.0
+		p.offset_top = 8.0
+		p.offset_bottom = 8.0 + sz.y
+	p.visible = false
+	add_child(p)
+	return p
+
+func _panel_label(p: PanelContainer) -> Label:
+	var l := p.get_node("PromptLabel") as Label
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
 
 func _label(text: String, parent: Node = null) -> Label:
 	var l := Label.new()
@@ -164,7 +182,7 @@ func _build_slot(i: int) -> void:
 		b.offset_bottom = SLOT_SIZE + SLOT_GAP * 0.5
 	b.tooltip_text = "Pancingan" if i == 0 else "Umpan"
 	_style_button(b)
-	b.pressed.connect(_on_inventory_pressed)
+	b.pressed.connect(_on_equip_slot.bind(i))
 
 	var icon := TextureRect.new()
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -195,6 +213,13 @@ func _build_slot(i: int) -> void:
 	slot_icons.append(icon)
 	slot_counts.append(cnt)
 
+## Klik slot equip (0 = pancingan, 1 = umpan) membuka roda pilihan khusus jenis itu.
+func _on_equip_slot(i: int) -> void:
+	if GameManager.fishing_active or GameUI.shop.visible or GameUI.minigame.visible:
+		return
+	GameUI.open_equip_wheel("rod" if i == 0 else "bait")
+
+## Pill koin: klik = buka/tutup tas.
 func _on_inventory_pressed() -> void:
 	if GameManager.fishing_active or GameUI.shop.visible or GameUI.minigame.visible:
 		return
@@ -211,9 +236,13 @@ func _on_coins_updated(c: int) -> void:
 	tw.tween_property(coin_panel, "scale", Vector2.ONE, 0.2)
 	tw.tween_property(coins_label, "modulate", Color.WHITE, 0.2)
 
+func _on_prompt_changed(text: String) -> void:
+	prompt_label.text = text
+	prompt_panel.visible = text != ""
+
 func _on_notify(msg: String) -> void:
 	notify_label.text = msg
-	notify_label.visible = true
+	notify_panel.visible = true
 	_notify_timer = 2.0
 
 func _refresh_equip() -> void:
@@ -231,11 +260,12 @@ func _set_slot(i: int, item_id: String, count: int, show_count: bool) -> void:
 	slot_counts[i].text = "x%d" % count
 	slot_buttons[i].modulate = Color.WHITE if filled else Color(1, 1, 1, 0.45)
 	if filled:
-		slot_buttons[i].tooltip_text = "%s: %s%s — klik: buka tas" % [
+		slot_buttons[i].tooltip_text = "%s: %s%s — klik: pilih %s" % [
 			"Pancingan" if i == 0 else "Umpan",
 			DataManager.display_name(item_id),
 			(" x%d" % count) if show_count else "",
+			"pancingan" if i == 0 else "umpan",
 		]
 	else:
-		slot_buttons[i].tooltip_text = ("Belum punya pancingan — klik: buka tas" if i == 0
-			else "Umpan belum dipasang — klik: buka tas")
+		slot_buttons[i].tooltip_text = ("Belum punya pancingan — klik: pilih pancingan" if i == 0
+			else "Umpan belum dipasang — klik: pilih umpan")

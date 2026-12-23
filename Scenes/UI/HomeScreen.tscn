@@ -2,13 +2,10 @@
 
 [ext_resource type="Script" uid="uid://bypatpxognckf" path="res://Scripts/UI/HomeScreen.gd" id="1_home"]
 [ext_resource type="Theme" uid="uid://bv3dvjofm5rcv" path="res://Assets/UI/ui_theme.tres" id="2_theme"]
-[ext_resource type="Texture2D" path="res://Assets/Sprites/Tools/rod-wood.png" id="3_rod"]
-[ext_resource type="Texture2D" path="res://Assets/Sprites/Tools/coin.png" id="4_coin"]
-[ext_resource type="Script" path="res://Scripts/UI/PlaceholderIcon.gd" id="5_icon"]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_coin"]
-atlas = ExtResource("4_coin")
-region = Rect2(5, 5, 6, 6)
+[ext_resource type="FontFile" uid="uid://bniik4u13nmtf" path="res://Assets/Fonts/SuperMario256.ttf" id="3_5vlix"]
+[ext_resource type="Texture2D" uid="uid://cknnlk1f6hhaj" path="res://Assets/Sprites/Tools/rod-wood.png" id="3_rod"]
+[ext_resource type="Texture2D" uid="uid://cm0yfu6peu5yc" path="res://Assets/Sprites/Tools/coin.png" id="4_coin"]
+[ext_resource type="Script" uid="uid://j0aruhev1ri8" path="res://Scripts/UI/PlaceholderIcon.gd" id="5_icon"]
 
 [sub_resource type="SystemFont" id="SystemFont_serif"]
 font_names = PackedStringArray("Georgia", "Times New Roman", "DejaVu Serif", "Liberation Serif")
@@ -30,15 +27,15 @@ shadow_offset = Vector2(0, 5)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_row"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_hover"]
-bg_color = Color(0.961, 0.78, 0.494, 1)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_pressed"]
+bg_color = Color(0.929, 0.71, 0.373, 1)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_pressed"]
-bg_color = Color(0.929, 0.71, 0.373, 1)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_hover"]
+bg_color = Color(0.961, 0.78, 0.494, 1)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
@@ -100,15 +97,19 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_del_hover"]
-bg_color = Color(0.72, 0.25, 0.2, 0.9)
+[sub_resource type="AtlasTexture" id="AtlasTexture_coin"]
+atlas = ExtResource("4_coin")
+region = Rect2(5, 5, 6, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_del_pressed"]
+bg_color = Color(0.6, 0.18, 0.14, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_del_pressed"]
-bg_color = Color(0.6, 0.18, 0.14, 1)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_del_hover"]
+bg_color = Color(0.72, 0.25, 0.2, 0.9)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -148,6 +149,7 @@ theme_override_constants/separation = 0
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HomeTitle"
+theme_override_fonts/font = ExtResource("3_5vlix")
 text = "MANCING MANIA"
 horizontal_alignment = 1
 
@@ -155,6 +157,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HomeSubtitle"
+theme_override_fonts/font = ExtResource("3_5vlix")
 text = "Blater Fishing Simulator"
 horizontal_alignment = 1
 
@@ -241,7 +244,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
 theme = ExtResource("2_theme")
 
 [node name="Dim" type="ColorRect" parent="UI/SlotPicker" unique_id=161001002]
@@ -251,7 +253,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
 color = Color(0.039, 0.031, 0.024, 0.72)
 
 [node name="Center" type="CenterContainer" parent="UI/SlotPicker" unique_id=161001003]
@@ -315,8 +316,8 @@ custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
-theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_row_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_row")
 theme_override_styles/focus = SubResource("StyleBoxFlat_row_focus")
 
@@ -387,9 +388,9 @@ theme_override_constants/separation = 8
 [node name="Name" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/NameCol/NameRow" unique_id=161002018]
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Klik untuk ganti nama"
 mouse_filter = 0
 mouse_default_cursor_shape = 1
-tooltip_text = "Klik untuk ganti nama"
 theme_override_colors/font_color = Color(0.42, 0.196, 0.075, 1)
 theme_override_fonts/font = SubResource("SystemFont_serif")
 theme_override_font_sizes/font_size = 24
@@ -400,7 +401,6 @@ visible = false
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 0
 theme_override_colors/font_color = Color(0.29, 0.14, 0.04, 1)
 theme_override_colors/font_placeholder_color = Color(0.42, 0.24, 0.08, 0.5)
 theme_override_colors/caret_color = Color(0.29, 0.14, 0.04, 1)
@@ -472,19 +472,19 @@ text = "-"
 horizontal_alignment = 2
 
 [node name="DelCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row" unique_id=161002028]
-layout_mode = 2
 custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
 mouse_filter = 2
 
 [node name="DeleteButton" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/DelCol" unique_id=161002029]
 custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
+tooltip_text = "Hapus slot"
 focus_mode = 0
 mouse_default_cursor_shape = 2
-tooltip_text = "Hapus slot"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
-theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_del_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_row")
 
 [node name="DeleteIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton1/RowMargin/Row/DelCol/DeleteButton" unique_id=161002030]
@@ -520,8 +520,8 @@ custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
-theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_row_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_row")
 theme_override_styles/focus = SubResource("StyleBoxFlat_row_focus")
 
@@ -592,9 +592,9 @@ theme_override_constants/separation = 8
 [node name="Name" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/NameCol/NameRow" unique_id=161002048]
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Klik untuk ganti nama"
 mouse_filter = 0
 mouse_default_cursor_shape = 1
-tooltip_text = "Klik untuk ganti nama"
 theme_override_colors/font_color = Color(0.42, 0.196, 0.075, 1)
 theme_override_fonts/font = SubResource("SystemFont_serif")
 theme_override_font_sizes/font_size = 24
@@ -605,7 +605,6 @@ visible = false
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 0
 theme_override_colors/font_color = Color(0.29, 0.14, 0.04, 1)
 theme_override_colors/font_placeholder_color = Color(0.42, 0.24, 0.08, 0.5)
 theme_override_colors/caret_color = Color(0.29, 0.14, 0.04, 1)
@@ -677,19 +676,19 @@ text = "-"
 horizontal_alignment = 2
 
 [node name="DelCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row" unique_id=161002058]
-layout_mode = 2
 custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
 mouse_filter = 2
 
 [node name="DeleteButton" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/DelCol" unique_id=161002059]
 custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
+tooltip_text = "Hapus slot"
 focus_mode = 0
 mouse_default_cursor_shape = 2
-tooltip_text = "Hapus slot"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
-theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_del_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_row")
 
 [node name="DeleteIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton2/RowMargin/Row/DelCol/DeleteButton" unique_id=161002060]
@@ -725,8 +724,8 @@ custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
-theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_row_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_row_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_row")
 theme_override_styles/focus = SubResource("StyleBoxFlat_row_focus")
 
@@ -797,9 +796,9 @@ theme_override_constants/separation = 8
 [node name="Name" type="Label" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/NameCol/NameRow" unique_id=161002078]
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Klik untuk ganti nama"
 mouse_filter = 0
 mouse_default_cursor_shape = 1
-tooltip_text = "Klik untuk ganti nama"
 theme_override_colors/font_color = Color(0.42, 0.196, 0.075, 1)
 theme_override_fonts/font = SubResource("SystemFont_serif")
 theme_override_font_sizes/font_size = 24
@@ -810,7 +809,6 @@ visible = false
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 0
 theme_override_colors/font_color = Color(0.29, 0.14, 0.04, 1)
 theme_override_colors/font_placeholder_color = Color(0.42, 0.24, 0.08, 0.5)
 theme_override_colors/caret_color = Color(0.29, 0.14, 0.04, 1)
@@ -882,19 +880,19 @@ text = "-"
 horizontal_alignment = 2
 
 [node name="DelCol" type="VBoxContainer" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row" unique_id=161002088]
-layout_mode = 2
 custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
 mouse_filter = 2
 
 [node name="DeleteButton" type="Button" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/DelCol" unique_id=161002089]
 custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
+tooltip_text = "Hapus slot"
 focus_mode = 0
 mouse_default_cursor_shape = 2
-tooltip_text = "Hapus slot"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_row")
-theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_del_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_del_hover")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_row")
 
 [node name="DeleteIcon" type="Control" parent="UI/SlotPicker/Center/Stack/PickerPanel/Margin/Rows/SlotButton3/RowMargin/Row/DelCol/DeleteButton" unique_id=161002090]
@@ -941,5 +939,5 @@ cancel_button_text = "Batal"
 [connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/SettingsButton" to="." method="_on_settings"]
 [connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/HelpButton" to="." method="_on_help"]
 [connection signal="pressed" from="UI/Root/MenuArea/MenuPanel/Margin/Content/QuitButton" to="." method="quit_game"]
-[connection signal="confirmed" from="ConfirmDialog" to="." method="_on_confirm_dialog_confirmed"]
 [connection signal="canceled" from="ConfirmDialog" to="." method="_on_new_game_canceled"]
+[connection signal="confirmed" from="ConfirmDialog" to="." method="_on_confirm_dialog_confirmed"]

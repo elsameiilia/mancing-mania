@@ -36,7 +36,8 @@ const PLAY_FLUSH_SECONDS := 20.0
 const TEST_SLOT_PREFIX := "user://save_smoke_test_slot_"
 const TEST_PROFILE_PATH := "user://profile_smoke_test.cfg"
 const TEST_LEGACY_PATH := "user://save_smoke_test_legacy.json"
-## Run headless atau argumen user `-- --smoke-save` = mode tes (save asli tidak disentuh).
+## Run headless, argumen user `-- --smoke-save`, atau scene apa pun di `res://tools/`
+## = mode tes (save pemain asli tidak disentuh).
 const TEST_FLAG := "--smoke-save"
 
 ## Rod bawaan start kit (sama dengan GameManager._ready()).
@@ -92,7 +93,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _dirty and autosave_enabled and active_slot > 0:
-		save_game(false)
+		if _tools_scene_active() and slot_prefix == SLOT_PREFIX:
+			# Scene tes (`res://tools/...`) tidak boleh menulis save pemain asli.
+			_dirty = false
+		else:
+			save_game(false)
 	if active_slot <= 0 or not _is_playing():
 		return
 	# Waktu main hanya dihitung saat benar-benar di map (bukan di Home / saat jeda).
@@ -240,6 +245,7 @@ func reset_to_new_game() -> void:
 	GameManager.coins = GameManager.START_COINS
 	GameManager.bag.clear()
 	GameManager.active_bait = ""
+	GameManager.selected_rod = ""
 	var maps := {}
 	for id in DataManager.MAPS:
 		maps[id] = id == "map_1"
@@ -278,6 +284,9 @@ func save_game(manual := false) -> bool:
 	if active_slot <= 0:
 		if manual:
 			GameManager.notify(MSG_NO_SLOT)
+		return false
+	# Jaring pengaman: scene tes tidak pernah boleh menulis ke file save pemain asli.
+	if _tools_scene_active() and slot_prefix == SLOT_PREFIX:
 		return false
 	var path := slot_path(active_slot)
 	var text := JSON.stringify(_snapshot(), "\t")
@@ -328,7 +337,25 @@ func load_game(manual := false) -> bool:
 # --- internal ---
 
 func _is_test_run() -> bool:
-	return DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().has(TEST_FLAG)
+	return DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().has(TEST_FLAG) \
+		or _tools_scene_launched()
+
+## True kalau scene utama yang dijalankan ada di `res://tools/` (smoke, screenshot, demo).
+## Scene tes boleh dibuka dengan jendela biasa, tapi tetap tidak boleh menyentuh save asli.
+func _tools_scene_launched() -> bool:
+	for arg in OS.get_cmdline_args():
+		var a := str(arg).replace("\\", "/")
+		if a.begins_with("res://tools/") or a.begins_with("tools/"):
+			return true
+	return false
+
+## True kalau scene yang sedang aktif sekarang ada di `res://tools/`.
+func _tools_scene_active() -> bool:
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return false
+	var path := tree.current_scene.scene_file_path.replace("\\", "/")
+	return path.begins_with("res://tools/")
 
 func _on_state_changed(_a = null, _b = null) -> void:
 	if _loading or not autosave_enabled or active_slot <= 0:
@@ -345,6 +372,7 @@ func _snapshot() -> Dictionary:
 		"coins": GameManager.coins,
 		"bag": bag_copy,
 		"active_bait": GameManager.active_bait,
+		"selected_rod": GameManager.selected_rod,
 		"unlocked_maps": GameManager.unlocked_maps.duplicate(true),
 		"saved_at": int(Time.get_unix_time_from_system()),
 		"slot_name": _active_slot_name,
@@ -396,6 +424,11 @@ func _apply(data: Variant) -> bool:
 	if not DataManager.BAITS.has(bait) or GameManager.item_count(bait) <= 0:
 		bait = ""
 	GameManager.active_bait = bait
+	var rod_v = d.get("selected_rod", "")
+	GameManager.selected_rod = ""
+	if typeof(rod_v) == TYPE_STRING and DataManager.RODS.has(str(rod_v)) \
+			and GameManager.item_count(str(rod_v)) > 0:
+		GameManager.selected_rod = str(rod_v)
 	var maps := {}
 	for id in DataManager.MAPS:
 		var v = maps_v.get(id, false)

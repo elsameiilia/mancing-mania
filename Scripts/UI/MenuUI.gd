@@ -45,6 +45,8 @@ const HELP_LINES := [
 	"  [F]                    : mancing / toko / loket",
 	"  [B]                    : buka-tutup tas",
 	"  [E]                    : pasang-lepas umpan (saat tas terbuka)",
+	"  Klik slot kanan HUD    : roda pilih pancingan / umpan",
+	"  Klik luar panel / [×]  : tutup tas",
 	"  Scroll / [=] / [-]     : zoom kamera",
 	"",
 	"TOKO",
@@ -52,6 +54,7 @@ const HELP_LINES := [
 	"  Panah                  : pilih item",
 	"  [Enter]                : beli / jual",
 	"  [Esc] / [F]            : tutup toko",
+	"  Klik luar panel / [×]  : tutup toko",
 	"",
 	"MANCING",
 	"  1. Berdiri di zona air, tekan [F] untuk melempar.",
@@ -259,9 +262,9 @@ func _cancel_fishing_for_leave() -> void:
 		GameUI.cancel_minigame()
 	GameManager.fishing_active = false
 
-## True kalau tas/toko terbuka: [Esc]/[X] diteruskan ke handler UI itu.
+## True kalau tas/toko/roda equip terbuka: [Esc]/[X] diteruskan ke handler UI itu.
 func _blocked() -> bool:
-	return GameUI.bag.visible or GameUI.shop.visible
+	return GameUI.bag.visible or GameUI.shop.visible or GameUI.wheel.visible
 
 # --- view ---
 

@@ -3,7 +3,8 @@ class_name ShopUI
 ## Toko gaya tutorial: header TOKO BLATER + koin, tab Beli [Q] / Jual [R],
 ## daftar item + panel detail dengan stepper jumlah & tombol aksi [Enter].
 ## Box dialog keeper tetap ada di kolom kiri (default "Selamat datang!", sama dengan
-## dialog ShopZone di map, berubah saat beli/jual lalu balik default). F / Esc menutup toko.
+## dialog ShopZone di map, berubah saat beli/jual lalu balik default). F / Esc menutup toko,
+## tombol X kanan-atas panel / klik area kosong di luar panel juga menutup.
 
 const DEFAULT_HELLO := "Selamat datang!"
 const DEFAULT_BUY := "Mantap, mampir lagi mas!"
@@ -12,8 +13,10 @@ const LINE_HOLD_TIME := 3.5      # detik sebelum dialog transien balik ke defaul
 const PANEL_W := 880.0
 const PANEL_H := 400.0
 const ROW_H := 40.0
+const CLOSE_BTN_SIZE := 26.0
+const CLOSE_BTN_POS := Vector2(PANEL_W - CLOSE_BTN_SIZE - 10.0, 10.0)
 const PORTRAIT_TEX := "res://Assets/Sprites/World/shopkeeper.png"
-const HINT_TEXT := "Panah pilih · Enter aksi · [F]/[Esc] tutup"
+const HINT_TEXT := "Panah pilih · Enter aksi · klik luar/[×] · [F]/[Esc] tutup"
 
 const COL_BG := Color(0.13, 0.11, 0.09, 0.98)
 const COL_BORDER := Color(0.55, 0.40, 0.25, 1.0)
@@ -30,6 +33,9 @@ var _zone: Node = null
 var _tab := "buy"
 var _group := ButtonGroup.new()
 var _row_group := ButtonGroup.new()
+var _dim: ColorRect
+var _panel: Panel
+var _close_btn: Button
 var _tab_buy: Button
 var _tab_sell: Button
 var _hint_label: Label
@@ -60,25 +66,29 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.55)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim.gui_input.connect(_on_backdrop_gui_input)
+	add_child(_dim)
 
-	var panel := Panel.new()
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -PANEL_W * 0.5
-	panel.offset_right = PANEL_W * 0.5
-	panel.offset_top = -PANEL_H * 0.5
-	panel.offset_bottom = PANEL_H * 0.5
-	panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 4))
-	add_child(panel)
+	_panel = Panel.new()
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.anchor_top = 0.5
+	_panel.anchor_bottom = 0.5
+	_panel.offset_left = -PANEL_W * 0.5
+	_panel.offset_right = PANEL_W * 0.5
+	_panel.offset_top = -PANEL_H * 0.5
+	_panel.offset_bottom = PANEL_H * 0.5
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel.add_theme_stylebox_override("panel", _sb(COL_BG, COL_BORDER, 3, 4))
+	add_child(_panel)
 
-	_build_left_column(panel)
-	_build_right_column(panel)
+	_build_left_column(_panel)
+	_build_right_column(_panel)
+	_build_close_button()
 
 	SignalBus.coins_updated.connect(_on_coins_updated)
 
@@ -142,9 +152,10 @@ func _build_right_column(panel: Panel) -> void:
 	title.add_theme_color_override("font_color", COL_GOLD)
 	panel.add_child(title)
 
-	# Pill koin kanan-atas (ikon coin.png + angka, sama seperti HUD).
+	# Pill koin kanan-atas (ikon coin.png + angka, sama seperti HUD), digeser sedikit
+	# ke kiri supaya tidak menumpuk tombol tutup [×] di pojok panel.
 	var coin_panel := Panel.new()
-	coin_panel.position = Vector2(704, 10)
+	coin_panel.position = Vector2(CLOSE_BTN_POS.x - 12.0 - 160.0, 10)
 	coin_panel.size = Vector2(160, 34)
 	coin_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin_panel.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.10, 0.08, 0.98), COL_GOLD, 1, 4))
@@ -276,7 +287,34 @@ func _build_right_column(panel: Panel) -> void:
 	_action_btn.pressed.connect(_on_action)
 	detail.add_child(_action_btn)
 
+## Tombol [×] di sudut kanan-atas panel: tutup toko (sama dengan [Esc]/[F]).
+func _build_close_button() -> void:
+	_close_btn = _btn("×", CLOSE_BTN_POS, Vector2(CLOSE_BTN_SIZE, CLOSE_BTN_SIZE), 14)
+	_close_btn.tooltip_text = "Tutup toko [Esc]"
+	_close_btn.add_theme_color_override("font_color", COL_TEXT)
+	_close_btn.add_theme_color_override("font_hover_color", COL_GOLD)
+	_close_btn.add_theme_color_override("font_pressed_color", COL_GOLD)
+	_close_btn.pressed.connect(_on_close_pressed)
+	_panel.add_child(_close_btn)
+	# Ukuran di-set setelah masuk tree supaya tombol persis kotak 26x26
+	# (tidak ikut minimum size margin tema default), sama seperti tombol X tas.
+	_close_btn.size = Vector2(CLOSE_BTN_SIZE, CLOSE_BTN_SIZE)
+
 # --- lifecycle ---
+
+## Klik area kosong (di luar panel toko) = tutup toko.
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	accept_event()
+	_on_close_pressed()
+
+## Tutup toko + SFX/VO; dipakai tombol [×] dan klik area luar panel.
+func _on_close_pressed() -> void:
+	if not visible:
+		return
+	close()
 
 func open(zone: Node = null) -> void:
 	_zone = zone
