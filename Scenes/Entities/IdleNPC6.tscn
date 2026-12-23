@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://dat6c7mrxjitb"]
+
+[ext_resource type="Script" uid="uid://dishvq0rgatju" path="res://Scripts/World/IdleNPC1.gd" id="1_m5tri"]
+[ext_resource type="Texture2D" uid="uid://dslfpiehdapkn" path="res://Assets/Sprites/Chara/NPC/ForestNpcs_Animations.png" id="2_m5tri"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wufht"]
+atlas = ExtResource("2_m5tri")
+region = Rect2(0, 390, 18, 26)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wnlag"]
+atlas = ExtResource("2_m5tri")
+region = Rect2(18, 390, 18, 26)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u5tki"]
+atlas = ExtResource("2_m5tri")
+region = Rect2(36, 390, 18, 26)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_f7xnd"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wufht")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wnlag")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u5tki")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 1.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_c5jc7"]
+size = Vector2(8, 4)
+
+[node name="StaticBody2D" type="StaticBody2D" unique_id=1750632323]
+script = ExtResource("1_m5tri")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=472091344]
+position = Vector2(0, -7)
+sprite_frames = SubResource("SpriteFrames_f7xnd")
+autoplay = "default"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=657811976]
+position = Vector2(0, -1)
+shape = SubResource("RectangleShape2D_c5jc7")

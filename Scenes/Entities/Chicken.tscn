@@ -1,0 +1,125 @@
+[gd_scene format=3 uid="uid://d0ll1m2brsy5u"]
+
+[ext_resource type="Script" uid="uid://c0g8vsdgscolm" path="res://Scripts/World/Chicken.gd" id="1_ohci8"]
+[ext_resource type="Texture2D" uid="uid://dwrji0k6cb5k" path="res://Assets/Sprites/World/chicken-white.png" id="2_1n338"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f1vjs"]
+atlas = ExtResource("2_1n338")
+region = Rect2(0, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ipyvn"]
+atlas = ExtResource("2_1n338")
+region = Rect2(16, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0ge1t"]
+atlas = ExtResource("2_1n338")
+region = Rect2(32, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6tdku"]
+atlas = ExtResource("2_1n338")
+region = Rect2(0, 16, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qf8ni"]
+atlas = ExtResource("2_1n338")
+region = Rect2(16, 16, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lvium"]
+atlas = ExtResource("2_1n338")
+region = Rect2(32, 16, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cgyv8"]
+atlas = ExtResource("2_1n338")
+region = Rect2(0, 32, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l366x"]
+atlas = ExtResource("2_1n338")
+region = Rect2(16, 32, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ayiun"]
+atlas = ExtResource("2_1n338")
+region = Rect2(32, 32, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_er1k0"]
+atlas = ExtResource("2_1n338")
+region = Rect2(0, 48, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0r5mt"]
+atlas = ExtResource("2_1n338")
+region = Rect2(16, 48, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4kg0g"]
+atlas = ExtResource("2_1n338")
+region = Rect2(32, 48, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xxrj4"]
+atlas = ExtResource("2_1n338")
+region = Rect2(0, 64, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hgl8g"]
+atlas = ExtResource("2_1n338")
+region = Rect2(16, 64, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_hlf4e"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f1vjs")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ipyvn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0ge1t")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6tdku")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qf8ni")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lvium")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cgyv8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l366x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ayiun")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_er1k0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0r5mt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4kg0g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xxrj4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hgl8g")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ipyvn"]
+size = Vector2(10, 8)
+
+[node name="Chicken1" type="CharacterBody2D" unique_id=816194271]
+position = Vector2(909, 433)
+script = ExtResource("1_ohci8")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1075168904]
+sprite_frames = SubResource("SpriteFrames_hlf4e")
+autoplay = "default"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1551944873]
+position = Vector2(-1, 4)
+shape = SubResource("RectangleShape2D_ipyvn")

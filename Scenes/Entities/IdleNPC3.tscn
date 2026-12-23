@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://bopiymkn5ew3j"]
+
+[ext_resource type="Script" uid="uid://dishvq0rgatju" path="res://Scripts/World/IdleNPC1.gd" id="1_elcwm"]
+[ext_resource type="Texture2D" uid="uid://cv640oljefu0h" path="res://Assets/Sprites/Chara/NPC/NPC_12.png" id="2_elcwm"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_elcwm"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(0, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6on8r"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(16, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bwvng"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(32, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yl4e8"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(48, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_teg5b"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(64, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bao5e"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(80, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7283n"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(96, 192, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e6xkt"]
+atlas = ExtResource("2_elcwm")
+region = Rect2(112, 192, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_f7xnd"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_elcwm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6on8r")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bwvng")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yl4e8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_teg5b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bao5e")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7283n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e6xkt")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 4.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_c5jc7"]
+size = Vector2(8, 4)
+
+[node name="StaticBody2D" type="StaticBody2D" unique_id=1750632323]
+script = ExtResource("1_elcwm")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=472091344]
+position = Vector2(0, -7)
+sprite_frames = SubResource("SpriteFrames_f7xnd")
+autoplay = "default"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=657811976]
+position = Vector2(0, -1)
+shape = SubResource("RectangleShape2D_c5jc7")
