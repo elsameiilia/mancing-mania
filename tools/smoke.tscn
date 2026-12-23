@@ -2,13 +2,5 @@
 
 [ext_resource type="Script" uid="uid://dh4yxgk1mwma2" path="res://tools/smoke.gd" id="1_smoke"]
 
-<<<<<<< HEAD
 [node name="Smoke" type="Node" unique_id=561094129]
-=======
-<<<<<<< HEAD
-[node name="Smoke" type="Node" unique_id=1098469010]
-=======
-[node name="Smoke" type="Node" unique_id=561094129]
->>>>>>> a5337de34fcec71748c7a6504c43295d313dbcf6
->>>>>>> 6a6e799027bb5547b4a458a1a4425afc5298b349
 script = ExtResource("1_smoke")
