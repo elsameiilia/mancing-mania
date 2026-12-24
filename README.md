@@ -139,8 +139,6 @@ Semua level & offset diatur di `SFX.TRACKS` (`Scripts/Autoload/SFX.gd`), jadi ti
 | `bgm_world` | `bgm_world.ogg` | BGM utama world + toko, loop penuh (125 dtk; jalan terus, tidak restart saat buka toko) |
 | `bgm_shop` | `bgm_shop.ogg` | opsional; kalau file ada, jadi overlay BGM khusus toko (sekarang no-op) |
 
-Lihat `game_guide.md` untuk spesifikasi lengkap.
-
 ## License
 
 Belum ditentukan.
